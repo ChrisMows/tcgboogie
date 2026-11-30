@@ -184,11 +184,17 @@ export async function searchWithRequests(q) {
     wantLorcana ? Promise.resolve([]) : searchSwu(q, wantSwu ? 24 : 8).catch(() => []),
     wantSwu ? Promise.resolve([]) : lorcana.search(q, wantLorcana ? 24 : 8).catch(() => []),
   ]);
-  // A search naming a language the price service doesn't carry ("piplup korean", "treecko chinese") is after a
-  // member-added card: those come first instead of after every English and Japanese match (Nov 2026: a Korean card
-  // was result 17 of 17, behind "Show more").
+  // Member-added cards (Korean, Chinese, ...) only match when every word of the search is in them, so they're precise.
+  // They come first when the search names their language ("piplup korean"), and otherwise right after the cards whose
+  // number matches the one typed ("piplup 085": the Japanese 085/080, then the Korean 085/080) instead of after every
+  // other Piplup (Nov 2026: a Korean card was result 17 of 17, behind "Show more").
   const otherLanguage = /\b(korean|chinese|thai|indonesian|german|french|italian|spanish|portuguese)\b/i.test(q);
-  const regular = otherLanguage ? [...members, ...learned.filter(Boolean), ...found] : [...learned.filter(Boolean), ...found, ...members];
+  const num = (String(q).match(/\b\d+\b/) || [])[0]?.replace(/^0+(?=\d)/, "");
+  const numberMatches = (p) => Boolean(num) && String(p.number || "").split(/[\s/]/).some((part) => part.replace(/^0+(?=\d)/, "") === num);
+  const ahead = [...learned.filter(Boolean), ...found];
+  const regular = otherLanguage ? [...members, ...ahead]
+    : num ? [...ahead.filter(numberMatches), ...members, ...ahead.filter((p) => !numberMatches(p))]
+      : [...ahead, ...members];
   // Star Wars: Unlimited and Lorcana cards (lib/tcgcsv.js) work like Topps: first when the search asks for them, else
   // after few matches.
   const all = wantSwu ? [...swu, ...regular] : wantLorcana ? [...lcr, ...regular] : wantTopps ? [...topps, ...regular]
