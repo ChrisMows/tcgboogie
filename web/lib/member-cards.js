@@ -6,6 +6,7 @@ import net from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
+import { log } from "@/lib/log";
 import { appToken } from "@/lib/ebay-sell";
 import { POKEMON_NAMES } from "@/lib/pokemon-names";
 import { itemIdFromLink } from "@/lib/report-sale";
@@ -68,7 +69,14 @@ export async function searchMemberCards(q, limit = 5, { loose = false } = {}) {
       rows = await find(words.map((w) => (LOOSE_WORD.test(w) ? sql`${text} ~* ${`\\y${w.slice(0, 5)}`}` : sql`${text} ilike ${`%${w}%`}`)));
     }
     return rows.map(toProduct);
-  } catch { return []; }
+  } catch (e) {
+    // Logged (once an hour): a silent failure here hid every member-added card from Add cards (Nov 2026).
+    if (Date.now() - (globalThis.__tcgMemberSearchErr || 0) > 3600000) {
+      globalThis.__tcgMemberSearchErr = Date.now();
+      void log("catalog", "error", `Member-added card search failed: ${e.message}`, { q: String(q).slice(0, 60), stack: String(e.stack || "").slice(0, 800) });
+    }
+    return [];
+  }
 }
 
 /** Member-added cards from one set (exact set name), for the set page. */
