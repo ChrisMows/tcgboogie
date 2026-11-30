@@ -2846,3 +2846,30 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
   .sig-cards, .sig-cards.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 14px; }
   .sig-cards.n3 > li:last-child { grid-column: 1 / -1; max-width: 50%; justify-self: center; }
 }
+
+/* 3D card viewer (components/CardViewer3D.js): tap a card's picture to hold it, spin it, flip it, tilt it */
+.cv-open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; }
+.cv-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.cv-hint { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; font: 700 11px var(--font-head), sans-serif; letter-spacing: 0.08em;
+  color: #0b0e12; background: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); opacity: 0.92; transition: transform 0.15s; }
+.cv-open:hover .cv-hint { transform: scale(1.08); }
+.cv-backdrop { position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  background: radial-gradient(circle at 50% 45%, rgba(211, 255, 102, 0.12), rgba(5, 7, 10, 0.94) 60%); backdrop-filter: blur(6px); animation: cv-in 0.2s ease-out; }
+@keyframes cv-in { from { opacity: 0; } to { opacity: 1; } }
+.cv-close { position: absolute; top: max(16px, env(safe-area-inset-top)); right: 16px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border-strong);
+  background: rgba(17, 22, 29, 0.8); color: var(--text); font-size: 18px; cursor: pointer; }
+.cv-stage { perspective: 1400px; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; padding: 24px; }
+.cv-stage:active { cursor: grabbing; }
+.cv-card { position: relative; width: min(78vw, 50vh, 420px); aspect-ratio: 63 / 88; transform-style: preserve-3d; will-change: transform; }
+.cv-face { position: absolute; inset: 0; border-radius: 4.5% / 3.2%; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.cv-front img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); pointer-events: none; }
+.cv-holo { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; background-size: 250% 250%;
+  background-image: linear-gradient(115deg, transparent 20%, rgba(255, 0, 132, 0.5) 32%, rgba(252, 164, 0, 0.45) 40%, rgba(255, 255, 0, 0.4) 46%, rgba(0, 255, 138, 0.45) 54%, rgba(0, 207, 255, 0.5) 62%, rgba(204, 76, 250, 0.5) 70%, transparent 82%); }
+.cv-glare { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; }
+.cv-back { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%;
+  background: radial-gradient(circle at 50% 42%, rgba(211, 255, 102, 0.25), transparent 55%), repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 3px, transparent 3px 16px), linear-gradient(160deg, #1a2230, #0b0e12);
+  border: 6px solid #2a3343; box-sizing: border-box; }
+.cv-back-logo { width: 46%; filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.6)); }
+.cv-back-word { width: 64%; }
+.cv-tip { margin: 0; color: var(--muted); font-size: 13px; text-align: center; padding: 0 16px; }

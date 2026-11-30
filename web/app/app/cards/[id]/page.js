@@ -12,6 +12,7 @@ import CardActions, { CardAlertIcons } from "@/components/CardActions";
 import Source from "@/components/Source";
 import DealQuickCheck from "@/components/DealQuickCheck";
 import CardThumb from "@/components/CardThumb";
+import CardViewer3D from "@/components/CardViewer3D";
 import ValueChart from "@/components/ValueChart";
 import { creditsLow, getProduct } from "@/lib/catalog";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
@@ -295,7 +296,8 @@ export default async function CardPage({ params, searchParams }) {
 
       <div className="card-hero">
         <div className="card-hero-left">
-          <div className="card-hero-art"><CardThumb item={p} width={260} /></div>
+          {/* A card with a picture: tap it to hold it in 3D (components/CardViewer3D.js). */}
+          <div className="card-hero-art">{p.image && p.type === "card" ? <CardViewer3D image={p.image} name={p.name}><CardThumb item={p} width={260} /></CardViewer3D> : <CardThumb item={p} width={260} />}</div>
           <div className="card-report-row">
             <MissingPicture productId={p.id} language={p.language || language} />
             {!isSealed && !p.tcg && (
