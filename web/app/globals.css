@@ -1974,7 +1974,7 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
   background: #111; color: #fff; font-size: 3.3cqw; letter-spacing: 0.04em; }
 .slab-band b { font-size: 4.2cqw; letter-spacing: 0.02em; }
 .slab-body { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 3cqw; padding: 0 5cqw; }
-.slab-left { flex: 1; display: flex; flex-direction: column; gap: 2.5cqw; min-width: 0; }
+.slab-left { flex: 1; text-align: left; display: flex; flex-direction: column; gap: 2.5cqw; min-width: 0; }
 .slab-words { font-size: 8.6cqw; font-weight: 800; white-space: nowrap; letter-spacing: -0.02em; overflow: hidden; }
 .slab-barcode { width: 34cqw; height: 3.6cqw; background: repeating-linear-gradient(90deg, #000 0 0.5cqw, transparent 0.5cqw 0.9cqw, #000 0.9cqw 1.6cqw, transparent 1.6cqw 2cqw); }
 .slab-score { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -1995,7 +1995,7 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
 .slab-psa .slab-body { padding: 3cqw 3.5cqw 0; align-items: flex-start; }
 .slab-psa .slab-words { font-weight: 400; font-size: 9cqw; }
 .slab-psa .slab-score b { font-weight: 400; font-size: 16cqw; }
-.slab-mark { position: absolute; left: 64%; bottom: 0.8cqw; transform: translateX(-50%); font-size: 4.6cqw; font-weight: 900; font-style: italic;
+.slab-mark { position: absolute; left: 50%; bottom: 0.8cqw; transform: translateX(-50%); font-size: 4.6cqw; font-weight: 900; font-style: italic;
   color: #1f4e9c; letter-spacing: -0.02em; text-shadow: 0.5cqw 0 0 #e3222b; }
 /* CGC: banded white label; Pristine 10 is cream with the grade in a black-and-gold box */
 .slab-cgc .slab-label { box-shadow: inset 0 0 0 0.6cqw #111; }
@@ -2870,23 +2870,20 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .cv-back { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%;
   background: radial-gradient(circle at 50% 42%, rgba(211, 255, 102, 0.25), transparent 55%), repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0 3px, transparent 3px 16px), linear-gradient(160deg, #1a2230, #0b0e12);
   border: 6px solid #2a3343; box-sizing: border-box; }
-.cv-back-logo { width: 46%; filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.6)); }
-.cv-back-word { width: 64%; }
 .cv-tip { margin: 0; color: var(--muted); font-size: 13px; text-align: center; padding: 0 16px; }
 /* A slab in the 3D viewer: the slab's own proportions and rounded case; the back is the case's back. */
 .cv-card.cv-slab { aspect-ratio: 245 / 418; width: min(70vw, 42vh, 380px); }
 .cv-slab .cv-face { border-radius: 5% / 3%; }
 .cv-slab .cv-front .slab { width: 100% !important; min-width: 0 !important; height: 100%; }
 .cv-slab .cv-holo { opacity: 0.12 !important; }
-.cv-back:has(.cb-svg, .slab-rear) { border: 0; background: transparent; display: block; }
-.cb-svg { display: block; width: 100%; height: 100%; }
-.cb-ours { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%; }
+.cv-back:has(.cb-img, .slab-rear) { border: 0; background: transparent; display: block; }
+.cb-img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 /* The back of a slab (components/CardBack.js): the label turned over, then the card back through the case */
 .slab-rear { width: 100%; height: 100%; }
 .sb-label { position: relative; flex: none; height: 30cqw; display: flex; flex-direction: column; border-radius: 1.6cqw; overflow: hidden; background: #fff; color: #111; }
-.sb-band { flex: none; height: 21cqw; display: flex; align-items: center; gap: 4cqw; padding: 0 4cqw; background: linear-gradient(100deg, #f1f2f4, #d6d9de); }
+.sb-band { position: relative; flex: none; height: 21cqw; display: flex; align-items: center; gap: 4cqw; padding: 0 4cqw; background: linear-gradient(100deg, #f1f2f4, #d6d9de); }
 .sb-logo { font: italic 900 9cqw/1 Arial, sans-serif; letter-spacing: -0.03em; color: #1c3f94; }
-.sb-shield { font-size: 6cqw; color: #c9cfdc; background: #1c3f94; padding: 1.4cqw 2cqw 2cqw; clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
+.sb-shield { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: 6cqw; color: #c9cfdc; background: #1c3f94; padding: 2cqw 2.4cqw 3.4cqw; clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
 .sb-qr { margin-left: auto; width: 16cqw; height: 16cqw; flex: none; border-radius: 1cqw; }
 .sb-strip { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 4cqw; background: #fff; }
 .sb-cert { font-size: 4.6cqw; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
