@@ -1995,7 +1995,7 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
 .slab-psa .slab-body { padding: 3cqw 3.5cqw 0; align-items: flex-start; }
 .slab-psa .slab-words { font-weight: 400; font-size: 9cqw; }
 .slab-psa .slab-score b { font-weight: 400; font-size: 16cqw; }
-.slab-mark { position: absolute; left: 50%; bottom: 0.8cqw; transform: translateX(-50%); font-size: 4.6cqw; font-weight: 900; font-style: italic;
+.slab-mark { position: absolute; left: 64%; bottom: 0.8cqw; transform: translateX(-50%); font-size: 4.6cqw; font-weight: 900; font-style: italic;
   color: #1f4e9c; letter-spacing: -0.02em; text-shadow: 0.5cqw 0 0 #e3222b; }
 /* CGC: banded white label; Pristine 10 is cream with the grade in a black-and-gold box */
 .slab-cgc .slab-label { box-shadow: inset 0 0 0 0.6cqw #111; }
@@ -2878,7 +2878,28 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .cv-slab .cv-face { border-radius: 5% / 3%; }
 .cv-slab .cv-front .slab { width: 100% !important; min-width: 0 !important; height: 100%; }
 .cv-slab .cv-holo { opacity: 0.12 !important; }
-.cv-slab .cv-back { border-width: 10px; border-color: #c9ced6; background: radial-gradient(circle at 50% 42%, rgba(211, 255, 102, 0.18), transparent 55%), linear-gradient(160deg, #e9edf2, #b9c0ca); }
+.cv-back:has(.cb-svg, .slab-rear) { border: 0; background: transparent; display: block; }
+.cb-svg { display: block; width: 100%; height: 100%; }
+.cb-ours { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6%; }
+/* The back of a slab (components/CardBack.js): the label turned over, then the card back through the case */
+.slab-rear { width: 100%; height: 100%; }
+.sb-label { position: relative; flex: none; height: 30cqw; display: flex; flex-direction: column; border-radius: 1.6cqw; overflow: hidden; background: #fff; color: #111; }
+.sb-band { flex: none; height: 21cqw; display: flex; align-items: center; gap: 4cqw; padding: 0 4cqw; background: linear-gradient(100deg, #f1f2f4, #d6d9de); }
+.sb-logo { font: italic 900 9cqw/1 Arial, sans-serif; letter-spacing: -0.03em; color: #1c3f94; }
+.sb-shield { font-size: 6cqw; color: #c9cfdc; background: #1c3f94; padding: 1.4cqw 2cqw 2cqw; clip-path: polygon(0 0, 100% 0, 100% 72%, 50% 100%, 0 72%); }
+.sb-qr { margin-left: auto; width: 16cqw; height: 16cqw; flex: none; border-radius: 1cqw; }
+.sb-strip { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 4cqw; background: #fff; }
+.sb-cert { font-size: 4.6cqw; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.sb-card { height: 100%; aspect-ratio: 63 / 88; max-width: 100%; border-radius: 3cqw; overflow: hidden; }
+/* PSA back: the blue band with the light logo and the shield */
+.slab-psa .sb-band { background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.25), transparent 50%), linear-gradient(100deg, #1b2f7a, #2c4fb3 55%, #182a6c); }
+.slab-psa .sb-logo { color: #e8ecf5; }
+.slab-psa .sb-shield { color: #1c3f94; background: #e8ecf5; }
+.slab-sgc .sb-band, .slab-tag .sb-band { background: linear-gradient(100deg, #111, #2a2a2a); }
+.slab-sgc .sb-logo, .slab-tag .sb-logo { color: #f2f2f2; }
+.slab-bgs .sb-band { background: linear-gradient(90deg, #b9bdc4, #f1f2f4 45%, #c3c7cd); }
+.slab-bgs .sb-logo { color: #1a1a1a; }
+.slab-cgc .sb-logo { color: #0e3b6e; }
 
 /* Card page picture you can swipe through slabs (components/CardSlabs.js) */
 .cs { width: 100%; }
@@ -2895,7 +2916,7 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .cs-dots button { width: 7px; height: 7px; padding: 0; border-radius: 50%; border: 0; background: var(--border-strong); cursor: pointer; transition: background 0.2s, transform 0.2s; }
 .cs-dots button.on { background: var(--accent); transform: scale(1.3); }
 /* The member's cert number on a slab's label (components/CardThumb.js) */
-.slab-cert { font-size: 5.4cqw; font-weight: 700; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slab-cert { font-size: 4.4cqw; font-weight: 700; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Add to collection, simple first (components/ItemForm.js) */
 .item-form.simple .if-row { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 12px; }
 .item-form.simple .if-row .field { margin: 0; }

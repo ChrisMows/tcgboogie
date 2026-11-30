@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import CardThumb from "@/components/CardThumb";
+import { CardBack, SlabBack } from "@/components/CardBack";
 
 // TCGplayer's square product pictures come in bigger sizes: the viewer asks for the 1000px one.
 const big = (src) => String(src || "").replace(/_(in_\d+x\d+|\d+w)\.jpg$/, "_in_1000x1000.jpg");
@@ -11,7 +12,7 @@ const big = (src) => String(src || "").replace(/_(in_\d+x\d+|\d+w)\.jpg$/, "_in_
  * flip it over to see the back, and on phones tilt the phone to tilt the card. A glare and a holo sheen follow the
  * angle. When you let go it settles face up (or face down, if you left it mostly flipped).
  */
-export default function CardViewer3D({ image, name, slab = null, children }) {
+export default function CardViewer3D({ image, name, slab = null, back = "ours", children }) {
   const [open, setOpen] = useState(false);
   const [rot, setRot] = useState({ x: 0, y: 0 });
   const s = useRef({ x: 0, y: 0, vx: 0, vy: 0, drag: null, tilt: { x: 0, y: 0 }, raf: 0, last: 0 });
@@ -110,12 +111,8 @@ export default function CardViewer3D({ image, name, slab = null, children }) {
                 <span className="cv-holo" style={{ backgroundPosition: `${gx}% ${gy}%`, opacity: 0.18 + shine * 0.45 }} />
                 <span className="cv-glare" style={{ background: `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.55), rgba(255,255,255,0) 55%)`, opacity: 0.35 + shine * 0.4 }} />
               </div>
-              <div className="cv-face cv-back">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="cv-back-logo" src="/brand/card.webp" alt="" draggable={false} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="cv-back-word" src="/brand/wordmark.webp" alt="TCG Boogie" draggable={false} />
-              </div>
+              {/* The back: the slab turned over (label back, cert, the card back through the case), or the card back for its game. */}
+              <div className="cv-face cv-back">{slab ? <SlabBack item={slab} back={back} /> : <CardBack back={back} />}</div>
             </div>
           </div>
           <p className="cv-tip">Drag to spin it{typeof window !== "undefined" && "ontouchstart" in window ? ", tilt your phone" : ""} · tap outside to close</p>

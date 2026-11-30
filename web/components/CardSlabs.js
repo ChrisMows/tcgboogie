@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import CardThumb from "@/components/CardThumb";
 import CardViewer3D from "@/components/CardViewer3D";
 import { gradeName } from "@/lib/collection";
+import { backFor } from "@/components/CardBack";
 
 /**
  * A card's picture: the raw card, plus each slab of it you own (with its cert number), swipeable. It opens on your most
@@ -31,11 +32,12 @@ export default function CardSlabs({ product, mine = [] }) {
   const go = (i) => { const t = track.current; if (t) t.scrollTo({ left: Math.max(0, Math.min(slides.length - 1, i)) * t.clientWidth, behavior: "smooth" }); };
   const onScroll = () => { const t = track.current; if (t && t.clientWidth) setAt(Math.round(t.scrollLeft / t.clientWidth)); };
 
+  const back = backFor(product);
   const face = (s) => {
     if (s.key === "raw") return product.image
-      ? <CardViewer3D image={product.image} name={product.name}><CardThumb item={product} width={260} /></CardViewer3D>
+      ? <CardViewer3D image={product.image} name={product.name} back={back}><CardThumb item={product} width={260} /></CardViewer3D>
       : <CardThumb item={product} width={260} />;
-    return <CardViewer3D image={product.image} name={`${product.name}, ${s.label.replace(/^Your /, "")}`} slab={s.item}><CardThumb item={s.item} width={260} /></CardViewer3D>;
+    return <CardViewer3D image={product.image} name={`${product.name}, ${s.label.replace(/^Your /, "")}`} slab={s.item} back={back}><CardThumb item={s.item} width={260} /></CardViewer3D>;
   };
 
   if (slides.length === 1) return <div className="cs">{face(slides[0])}</div>;
