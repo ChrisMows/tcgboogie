@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import CardThumb from "@/components/CardThumb";
 
 // TCGplayer's square product pictures come in bigger sizes: the viewer asks for the 1000px one.
 const big = (src) => String(src || "").replace(/_(in_\d+x\d+|\d+w)\.jpg$/, "_in_1000x1000.jpg");
@@ -10,7 +11,7 @@ const big = (src) => String(src || "").replace(/_(in_\d+x\d+|\d+w)\.jpg$/, "_in_
  * flip it over to see the back, and on phones tilt the phone to tilt the card. A glare and a holo sheen follow the
  * angle. When you let go it settles face up (or face down, if you left it mostly flipped).
  */
-export default function CardViewer3D({ image, name, children }) {
+export default function CardViewer3D({ image, name, slab = null, children }) {
   const [open, setOpen] = useState(false);
   const [rot, setRot] = useState({ x: 0, y: 0 });
   const s = useRef({ x: 0, y: 0, vx: 0, vy: 0, drag: null, tilt: { x: 0, y: 0 }, raf: 0, last: 0 });
@@ -100,10 +101,12 @@ export default function CardViewer3D({ image, name, children }) {
         <div className="cv-backdrop" role="dialog" aria-label={`${name}, in 3D`} onPointerDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <button type="button" className="cv-close" onClick={() => setOpen(false)} aria-label="Close">✕</button>
           <div className="cv-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-            <div className="cv-card" style={{ transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)` }}>
+            <div className={`cv-card ${slab ? "cv-slab" : ""}`} style={{ transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)` }}>
               <div className="cv-face cv-front">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={big(image)} alt={name} draggable={false} onError={(e) => { if (e.currentTarget.src !== image) e.currentTarget.src = image; }} />
+                {/* A slab: the same slab drawing as everywhere else, full size, with the card's big picture inside. */}
+                {slab ? <CardThumb item={{ ...slab, image: big(slab.image || image) }} width="100%" />
+                  // eslint-disable-next-line @next/next/no-img-element
+                  : <img src={big(image)} alt={name} draggable={false} onError={(e) => { if (e.currentTarget.src !== image) e.currentTarget.src = image; }} />}
                 <span className="cv-holo" style={{ backgroundPosition: `${gx}% ${gy}%`, opacity: 0.18 + shine * 0.45 }} />
                 <span className="cv-glare" style={{ background: `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.55), rgba(255,255,255,0) 55%)`, opacity: 0.35 + shine * 0.4 }} />
               </div>
