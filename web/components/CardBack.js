@@ -7,7 +7,7 @@
  * turned over: the back of the grader's label (PSA's blue band with its logo twice and a QR code; the others in their
  * label colors), the barcode and cert number, and the card's back through the case.
  */
-import { gradeName } from "@/lib/collection";
+import { gradeName, normGrade } from "@/lib/collection";
 
 // The saved backs. Add a game here (and its picture) to give its cards a real back. Pictures are cached for a week, so
 // a changed picture gets a new file name (-2, -3...) rather than replacing the old one.
@@ -50,8 +50,33 @@ function Qr({ seed }) {
 }
 
 /** A slab turned over: the back of the grader's label, then the card's back through the case. */
+// CGC's hologram sticker: the scales of justice and CGC on a blue holographic square, with the verify address under it.
+function CgcHologram() {
+  return (
+    <span className="sb-holo" aria-hidden="true">
+      <span className="sb-holo-mark">
+        <svg viewBox="0 0 24 20" className="sb-scales"><g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+          <path d="M12 2v16M6 18h12M4 5h16" /><path d="M4 5l-3 7h6zM20 5l-3 7h6z" /></g></svg>
+        CGC
+      </span>
+      <small>CGCcards.com/verify</small>
+    </span>
+  );
+}
+
 export function SlabBack({ item, back }) {
   const g = String(item.grader || "").toLowerCase();
+  const seed = item.certNumber || `${item.grader}${item.grade}${item.name}`;
+  // CGC's back is one label (white, or gold for a Pristine 10): the hologram on the left, the QR code beside it, no barcode strip.
+  const pristine = /pristine/i.test(normGrade(item.grader, item.grade));
+  if (item.grader === "CGC") return (
+    <div className="slab slab-cgc slab-rear" aria-label={`Back of the ${gradeName(item.grader, item.grade)} slab`}>
+      <div className="slab-case">
+        <div className={`sb-label sb-cgc ${pristine ? "sb-pristine" : ""}`}><CgcHologram /><Qr seed={seed} /></div>
+        <div className="slab-window"><div className="sb-card"><CardBack back={back} /></div></div>
+      </div>
+    </div>
+  );
   return (
     <div className={`slab slab-${g} slab-rear`} aria-label={`Back of the ${gradeName(item.grader, item.grade)} slab`}>
       <div className="slab-case">
@@ -59,7 +84,7 @@ export function SlabBack({ item, back }) {
           <div className="sb-band">
             <span className="sb-logo">{item.grader}</span>
             {item.grader === "PSA" && <span className="sb-logo sb-shield">PSA</span>}
-            <Qr seed={item.certNumber || `${item.grader}${item.grade}${item.name}`} />
+            <Qr seed={seed} />
           </div>
           <div className="sb-strip">
             <span className="slab-barcode" />
