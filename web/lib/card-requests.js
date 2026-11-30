@@ -184,7 +184,11 @@ export async function searchWithRequests(q) {
     wantLorcana ? Promise.resolve([]) : searchSwu(q, wantSwu ? 24 : 8).catch(() => []),
     wantSwu ? Promise.resolve([]) : lorcana.search(q, wantLorcana ? 24 : 8).catch(() => []),
   ]);
-  const regular = [...learned.filter(Boolean), ...found, ...members];
+  // A search naming a language the price service doesn't carry ("piplup korean", "treecko chinese") is after a
+  // member-added card: those come first instead of after every English and Japanese match (Nov 2026: a Korean card
+  // was result 17 of 17, behind "Show more").
+  const otherLanguage = /\b(korean|chinese|thai|indonesian|german|french|italian|spanish|portuguese)\b/i.test(q);
+  const regular = otherLanguage ? [...members, ...learned.filter(Boolean), ...found] : [...learned.filter(Boolean), ...found, ...members];
   // Star Wars: Unlimited and Lorcana cards (lib/tcgcsv.js) work like Topps: first when the search asks for them, else
   // after few matches.
   const all = wantSwu ? [...swu, ...regular] : wantLorcana ? [...lcr, ...regular] : wantTopps ? [...topps, ...regular]
