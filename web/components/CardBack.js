@@ -9,10 +9,11 @@
  */
 import { gradeName } from "@/lib/collection";
 
-// The saved backs. Add a game here (and its picture) to give its cards a real back.
+// The saved backs. Add a game here (and its picture) to give its cards a real back. Pictures are cached for a week, so
+// a changed picture gets a new file name (-2, -3...) rather than replacing the old one.
 const BACKS = {
-  pokemon: "/card-backs/pokemon-english.webp",
-  "pokemon-japanese": "/card-backs/pokemon-japanese.webp",
+  pokemon: "/card-backs/pokemon-english-2.webp",
+  "pokemon-japanese": "/card-backs/pokemon-japanese-2.webp",
 };
 const OURS = "/card-backs/tcgboogie.webp";
 
