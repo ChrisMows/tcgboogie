@@ -67,6 +67,8 @@ function Slab({ item, style, className }) {
             <div className="slab-left">
               <span className="slab-words">{gradeWords(item.grader, item.grade)}</span>
               <span className="slab-barcode" />
+              {/* The member's cert number, where the grader prints it: under the barcode. */}
+              {item.certNumber && <span className="slab-cert">{String(item.certNumber).slice(0, 20)}</span>}
             </div>
             <div className="slab-score">{tier === "slab-black" && <small>{blackLabel ? "BLACK LABEL" : "PRISTINE"}</small>}<b>{grade}</b></div>
           </div>

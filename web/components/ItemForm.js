@@ -4,8 +4,14 @@ import { useState } from "react";
 import { CONDITIONS, GRADERS, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money } from "@/lib/collection";
 
 const Err = ({ msg }) => (msg ? <div className="err">{msg}</div> : null);
+const COND_SHORT = { "Near Mint": "NM", "Lightly Played": "LP", "Moderately Played": "MP", "Heavily Played": "HP", Damaged: "DMG" };
+const MAIN_GRADERS = ["PSA", "CGC", "BGS"]; // as chips; the rest under Other
 
-/** Details for one collection line: raw / graded / sealed, condition or grade, quantity, what you paid, binder. */
+/**
+ * Details for one collection line, simple first (like the deal and alert sheets): own or want, raw or graded, the
+ * condition or the grader and grade as chips, a slab's cert number, how many, and what it's worth. Everything else
+ * (printing, your own value, binder, what you paid, when, notes) is under More options.
+ */
 export default function ItemForm({ product, initial, binders = [], onSubmit, submitLabel = "Add to collection", pending, errors = {}, allowList = true }) {
   const isCard = product.type === "card";
   const printings = isCard ? Object.keys(product.prices || {}) : [];
@@ -22,16 +28,18 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
   const [certNumber, setCertNumber] = useState(initial?.certNumber || "");
   const [binderId, setBinderId] = useState(initial?.binderId || "");
   const [notes, setNotes] = useState(initial?.notes || "");
-  const [more, setMore] = useState(Boolean(initial?.purchasePrice || initial?.purchaseDate || initial?.notes || initial?.certNumber));
+  const [more, setMore] = useState(Boolean(initial?.purchasePrice || initial?.purchaseDate || initial?.notes || initial?.customValue || initial?.binderId));
 
   const value = marketValue(product, { kind, printing, condition, grader, grade });
   const gradedKeys = Object.keys(product.graded || {});
   const owned = list === "owned";
+  const pickGrader = (g) => { setGrader(g); setGrade(fitGrade(g, grade)); };
+  const moreErrors = errors.purchasePrice || errors.purchaseDate || errors.customValue;
 
   return (
-    <form className="item-form" onSubmit={(e) => {
+    <form className="item-form simple" onSubmit={(e) => {
       e.preventDefault();
-      onSubmit({ list, kind, printing, condition, grader, grade, quantity, purchasePrice, purchaseDate, customValue, certNumber, binderId, notes });
+      onSubmit({ list, kind, printing, condition, grader, grade, quantity, purchasePrice, purchaseDate, customValue, certNumber: kind === "graded" ? certNumber : "", binderId, notes });
     }}>
       {allowList && (
         <div className="seg wide" role="group" aria-label="Add to">
@@ -47,98 +55,112 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
         </div>
       )}
 
-      <div className="form-grid">
-        {isCard && printings.length > 1 && (
-          <div>
-            <label className="field" htmlFor="if-printing">Printing</label>
-            <select id="if-printing" value={printing || ""} onChange={(e) => setPrinting(e.target.value)}>
-              {printings.map((p) => <option key={p}>{p}</option>)}
-            </select>
+      {kind === "raw" && (
+        <div className="if-row">
+          <span className="field">Condition</span>
+          <div className="chips" role="radiogroup" aria-label="Condition">
+            {CONDITIONS.map((c) => (
+              <button key={c} type="button" role="radio" aria-checked={condition === c} className={`chip ${condition === c ? "on" : ""}`} title={c} onClick={() => setCondition(c)}>{COND_SHORT[c] || c}</button>
+            ))}
           </div>
-        )}
-        {kind === "raw" && (
-          <div>
-            <label className="field" htmlFor="if-cond">Condition</label>
-            <select id="if-cond" value={condition} onChange={(e) => setCondition(e.target.value)}>
-              {CONDITIONS.map((c) => <option key={c}>{c}</option>)}
-            </select>
-          </div>
-        )}
-        {kind === "graded" && (
-          <>
-            <div>
-              <label className="field" htmlFor="if-grader">Graded by</label>
-              <select id="if-grader" value={grader} onChange={(e) => { setGrader(e.target.value); setGrade(fitGrade(e.target.value, grade)); }}>
-                {GRADERS.map((g) => <option key={g}>{g}</option>)}
+        </div>
+      )}
+
+      {kind === "graded" && (
+        <>
+          <div className="if-row">
+            <span className="field">Graded by</span>
+            <div className="chips" role="radiogroup" aria-label="Grading company">
+              {MAIN_GRADERS.map((g) => (
+                <button key={g} type="button" role="radio" aria-checked={grader === g} className={`chip ${grader === g ? "on" : ""}`} onClick={() => pickGrader(g)}>{g}</button>
+              ))}
+              <select className={`chip-select ${MAIN_GRADERS.includes(grader) ? "" : "on"}`} aria-label="Other grading company" value={MAIN_GRADERS.includes(grader) ? "" : grader}
+                onChange={(e) => e.target.value && pickGrader(e.target.value)}>
+                <option value="">Other…</option>
+                {GRADERS.filter((g) => !MAIN_GRADERS.includes(g)).map((g) => <option key={g}>{g}</option>)}
               </select>
             </div>
+          </div>
+          <div className="form-grid">
             <div>
               <label className="field" htmlFor="if-grade">Grade</label>
               <select id="if-grade" value={grade} onChange={(e) => setGrade(e.target.value)}>
                 {gradesFor(grader).map((g) => <option key={g} value={g}>{gradeOption(grader, g)}{product.detailsLoading || gradedKeys.includes(gradeKey(grader, g)) ? "" : " (no recent sales)"}</option>)}
               </select>
             </div>
-          </>
-        )}
-        <div>
-          <label className="field" htmlFor="if-qty">Quantity</label>
-          <div className="stepper">
-            <button type="button" onClick={() => setQuantity((q) => Math.max(1, Number(q) - 1))} aria-label="One fewer">−</button>
-            <input id="if-qty" type="number" min="1" max="9999" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-            <button type="button" onClick={() => setQuantity((q) => Number(q) + 1)} aria-label="One more">+</button>
+            <div>
+              <label className="field" htmlFor="if-cert">Cert number <span className="muted">(optional)</span></label>
+              <input id="if-cert" type="text" inputMode="numeric" maxLength={20} placeholder={`From the ${grader} label`} value={certNumber} onChange={(e) => setCertNumber(e.target.value)} />
+              <span className="small muted">Shown on your slab.</span>
+            </div>
           </div>
-          <Err msg={errors.quantity} />
+          <Err msg={errors.grade} />
+        </>
+      )}
+
+      <div className="if-row">
+        <span className="field">How many</span>
+        <div className="stepper">
+          <button type="button" onClick={() => setQuantity((q) => Math.max(1, Number(q) - 1))} aria-label="One fewer">−</button>
+          <input id="if-qty" type="number" min="1" max="9999" value={quantity} onChange={(e) => setQuantity(e.target.value)} aria-label="Quantity" />
+          <button type="button" onClick={() => setQuantity((q) => Number(q) + 1)} aria-label="One more">+</button>
         </div>
-        {owned && (
-          <div>
-            <label className="field" htmlFor="if-own">Your own value per copy (optional)</label>
-            <input id="if-own" type="number" min="0" step="0.01" inputMode="decimal" placeholder="$" value={customValue} onChange={(e) => setCustomValue(e.target.value)} />
-            <span className="small muted">Used only while we have no market price for this copy. A market price always takes over.</span>
-            <Err msg={errors.customValue} />
-          </div>
-        )}
-        {owned && binders.length > 0 && (
-          <div>
-            <label className="field" htmlFor="if-binder">Binder</label>
-            <select id="if-binder" data-tour="item-binder" value={binderId || ""} onChange={(e) => setBinderId(e.target.value)}>
-              <option value="">No binder</option>
-              {binders.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-          </div>
-        )}
       </div>
-      <Err msg={errors.grade} />
+      <Err msg={errors.quantity} />
 
       <div className="value-line">
         {value !== null ? <>Worth about <b>{money(value)}</b> each{Number(quantity) > 1 ? <> · <b>{money(value * quantity)}</b> for {quantity}</> : null}</>
-          : <span className="muted">{kind === "graded" ? `No recent ${grader} ${grade} sales to value it from. You can set your own value above.` : "No current price for this one yet."}</span>}
+          : <span className="muted">{kind === "graded" ? `No recent ${grader} ${grade} sales to value it from. You can set your own value under More options.` : "No current price for this one yet. You can set your own value under More options."}</span>}
       </div>
 
-      {owned && (
-        <button type="button" className="link-btn" onClick={() => setMore(!more)}>{more ? "− Fewer details" : `+ More details (price paid, date, ${kind === "graded" ? "cert number, " : ""}notes)`}</button>
-      )}
-      {owned && (more || errors.purchasePrice || errors.purchaseDate) && (
-        <div className="form-grid" style={{ marginTop: 10 }}>
-          <div>
-            <label className="field" htmlFor="if-paid">Paid per copy</label>
-            <input id="if-paid" type="number" min="0" step="0.01" inputMode="decimal" placeholder="$" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} />
-            <Err msg={errors.purchasePrice} />
-          </div>
-          <div>
-            <label className="field" htmlFor="if-date">Date bought</label>
-            <input id="if-date" type="date" value={purchaseDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPurchaseDate(e.target.value)} />
-            <Err msg={errors.purchaseDate} />
-          </div>
-          {kind === "graded" && (
+      <button type="button" className="link-btn if-more-btn" aria-expanded={more || Boolean(moreErrors)} onClick={() => setMore(!more)}>
+        {more ? "− Fewer options" : owned ? "+ More options (printing, your own value, binder, price paid, notes)" : "+ More options (printing)"}
+      </button>
+      {(more || moreErrors) && (
+        <div className="form-grid if-more">
+          {isCard && printings.length > 1 && (
             <div>
-              <label className="field" htmlFor="if-cert">Cert number</label>
-              <input id="if-cert" type="text" value={certNumber} onChange={(e) => setCertNumber(e.target.value)} />
+              <label className="field" htmlFor="if-printing">Printing</label>
+              <select id="if-printing" value={printing || ""} onChange={(e) => setPrinting(e.target.value)}>
+                {printings.map((p) => <option key={p}>{p}</option>)}
+              </select>
             </div>
           )}
-          <div style={{ gridColumn: "1 / -1" }}>
-            <label className="field" htmlFor="if-notes">Notes</label>
-            <input id="if-notes" type="text" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. pulled from a booster box, centering 55/45" />
-          </div>
+          {owned && (
+            <div>
+              <label className="field" htmlFor="if-own">Your own value per copy</label>
+              <input id="if-own" type="number" min="0" step="0.01" inputMode="decimal" placeholder="$" value={customValue} onChange={(e) => setCustomValue(e.target.value)} />
+              <span className="small muted">Used only while we have no market price for this copy.</span>
+              <Err msg={errors.customValue} />
+            </div>
+          )}
+          {owned && binders.length > 0 && (
+            <div>
+              <label className="field" htmlFor="if-binder">Binder</label>
+              <select id="if-binder" data-tour="item-binder" value={binderId || ""} onChange={(e) => setBinderId(e.target.value)}>
+                <option value="">No binder</option>
+                {binders.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </select>
+            </div>
+          )}
+          {owned && (
+            <>
+              <div>
+                <label className="field" htmlFor="if-paid">Paid per copy</label>
+                <input id="if-paid" type="number" min="0" step="0.01" inputMode="decimal" placeholder="$" value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} />
+                <Err msg={errors.purchasePrice} />
+              </div>
+              <div>
+                <label className="field" htmlFor="if-date">Date bought</label>
+                <input id="if-date" type="date" value={purchaseDate} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setPurchaseDate(e.target.value)} />
+                <Err msg={errors.purchaseDate} />
+              </div>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <label className="field" htmlFor="if-notes">Notes</label>
+                <input id="if-notes" type="text" maxLength={300} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. pulled from a booster box, centering 55/45" />
+              </div>
+            </>
+          )}
         </div>
       )}
       <Err msg={errors._} />
