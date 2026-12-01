@@ -15,6 +15,8 @@ const big = (src) => String(src || "").replace(/_(in_\d+x\d+|\d+w)\.jpg$/, "_in_
 export default function CardViewer3D({ image, name, slab = null, back = "ours", children }) {
   const [open, setOpen] = useState(false);
   const [rot, setRot] = useState({ x: 0, y: 0 });
+  // The raw card's box takes the picture's own proportions, so the whole card shows, border and all.
+  const [ratio, setRatio] = useState(null);
   const s = useRef({ x: 0, y: 0, vx: 0, vy: 0, drag: null, tilt: { x: 0, y: 0 }, raf: 0, last: 0 });
 
   // The physics loop: momentum while spinning, then a spring back to face up or face down, plus the phone's tilt.
@@ -102,12 +104,14 @@ export default function CardViewer3D({ image, name, slab = null, back = "ours", 
         <div className="cv-backdrop" role="dialog" aria-label={`${name}, in 3D`} onPointerDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
           <button type="button" className="cv-close" onClick={() => setOpen(false)} aria-label="Close">✕</button>
           <div className="cv-stage" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-            <div className={`cv-card ${slab ? "cv-slab" : ""}`} style={{ transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)` }}>
+            <div className={`cv-card ${slab ? "cv-slab" : ""}`} style={{ transform: `rotateX(${rot.x}deg) rotateY(${rot.y}deg)`, ...(!slab && ratio ? { aspectRatio: ratio } : null) }}>
               <div className="cv-face cv-front">
                 {/* A slab: the same slab drawing as everywhere else, full size, with the card's big picture inside. */}
                 {slab ? <CardThumb item={{ ...slab, image: big(slab.image || image) }} width="100%" />
                   // eslint-disable-next-line @next/next/no-img-element
-                  : <img src={big(image)} alt={name} draggable={false} onError={(e) => { if (e.currentTarget.src !== image) e.currentTarget.src = image; }} />}
+                  : <img src={big(image)} alt={name} draggable={false}
+                      onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; if (w && h) setRatio(w / h); }}
+                      onError={(e) => { if (e.currentTarget.src !== image) e.currentTarget.src = image; }} />}
                 <span className="cv-holo" style={{ backgroundPosition: `${gx}% ${gy}%`, opacity: 0.18 + shine * 0.45 }} />
                 <span className="cv-glare" style={{ background: `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.55), rgba(255,255,255,0) 55%)`, opacity: 0.35 + shine * 0.4 }} />
               </div>

@@ -2849,6 +2849,8 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 
 /* 3D card viewer (components/CardViewer3D.js): tap a card's picture to hold it, spin it, flip it, tilt it */
 .cv-open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; }
+/* A slab thumbnail in a narrow column (phones): shrink to fit instead of overflowing its fixed width. */
+.cv-open .slab, .cs-slide .slab { min-width: 0 !important; max-width: 100%; }
 .cv-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .cv-hint { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; font: 700 11px var(--font-head), sans-serif; letter-spacing: 0.08em;
   color: #0b0e12; background: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); opacity: 0.92; transition: transform 0.15s; }
@@ -2863,7 +2865,7 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .cv-card { position: relative; width: min(78vw, 50vh, 420px); aspect-ratio: 63 / 88; transform-style: preserve-3d; will-change: transform; }
 .cv-face { position: absolute; inset: 0; border-radius: 4.5% / 3.2%; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.06); }
-.cv-front img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.04); pointer-events: none; }
+.cv-front img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .cv-holo { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: color-dodge; background-size: 250% 250%;
   background-image: linear-gradient(115deg, transparent 20%, rgba(255, 0, 132, 0.5) 32%, rgba(252, 164, 0, 0.45) 40%, rgba(255, 255, 0, 0.4) 46%, rgba(0, 255, 138, 0.45) 54%, rgba(0, 207, 255, 0.5) 62%, rgba(204, 76, 250, 0.5) 70%, transparent 82%); }
 .cv-glare { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: overlay; }
