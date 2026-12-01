@@ -61,13 +61,13 @@ function WatchButton({ item, watched, onWatch, pending }) {
   );
 }
 
-export default function CollectionView({ items, binders, products, watched: watchedIds, tab, isDemo, initialBinder = "all", hideBinder = false, empty = null }) {
+export default function CollectionView({ items, binders, products, watched: watchedIds, tab, isDemo, initialBinder = "all", hideBinder = false, empty = null, gradeTable = null, viewKey = "tcg-coll-view", defaultView = "grid", searchLabel = null }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [binder, setBinder] = useState(initialBinder);
   const [kind, setKind] = useState("all");
   const [sort, setSort] = useState("value");
-  const [view, setView] = useState("grid");
+  const [view, setView] = useState(defaultView);
   const [editing, setEditing] = useState(null);
   const [errors, setErrors] = useState({});
   const [watched, setWatched] = useState(new Set(watchedIds));
@@ -77,9 +77,17 @@ export default function CollectionView({ items, binders, products, watched: watc
   const range = useChartRange(); // the value chart's range: the % changes and the Change sort follow it
 
   useEffect(() => {
-    try { const v = localStorage.getItem("tcg-coll-view"); if (v === "list" || v === "grid") setView(v); } catch {}
+    try { const v = localStorage.getItem(viewKey); if (v === "list" || v === "grid") setView(v); } catch {}
   }, []);
-  const pickView = (v) => { setView(v); try { localStorage.setItem("tcg-coll-view", v); } catch {} };
+  const pickView = (v) => { setView(v); try { localStorage.setItem(viewKey, v); } catch {} };
+  // The ⋯ menu on a grade table row (gradeTable): which row's is open. Closes on a click anywhere else or Esc.
+  const [menu, setMenu] = useState(null);
+  useEffect(() => {
+    if (menu === null) return undefined;
+    const close = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !e.target.closest?.(".gs-menu")) setMenu(null); };
+    document.addEventListener("pointerdown", close); document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", close); };
+  }, [menu]);
 
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -204,7 +212,7 @@ export default function CollectionView({ items, binders, products, watched: watc
       <div className="coll-toolbar">
         <div className="search-box small">
           <span aria-hidden="true">⌕</span>
-          <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder={wishlist ? "Search your wishlist" : "Search: name, set, number or rarity (SIR, RR…)"} aria-label="Search" />
+          <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchLabel || (wishlist ? "Search your wishlist" : "Search: name, set, number or rarity (SIR, RR…)")} aria-label="Search" />
           {q && (
             <button type="button" className="search-clear" title="Clear" aria-label="Clear search"
               onClick={(e) => { setQ(""); e.currentTarget.parentElement.querySelector("input")?.focus(); }}>✕</button>
@@ -280,6 +288,66 @@ export default function CollectionView({ items, binders, products, watched: watc
               )}
             </div>
           ))}
+        </div>
+      ) : gradeTable ? (
+        // The Selected for Grading binder's list: each card's value today against the grader picked above, a 9 and its
+        // 10s (components/GradingBinder.js). Red: worth less at that grade than today; lime: more.
+        <div className="gs-table" role="table" aria-label="Selected cards" style={{ "--gs-cols": gradeTable.grades.length + 1 }}>
+          <div className="gs-row gs-head" role="row">
+            <span role="columnheader">Card</span><span role="columnheader">Qty</span><span role="columnheader">Current value</span>
+            {gradeTable.grades.map((g) => <span key={g.key} role="columnheader">{g.name}</span>)}
+            <span aria-hidden="true" />
+          </div>
+          {shown.map((it) => {
+            const v = unitValue(it);
+            const prices = gradeTable.prices[it.id] || {};
+            return (
+              <div className={`gs-row coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""} ${menu === it.id ? "menu-open" : ""}`} key={it.id} role="row" {...pressProps(it)}
+                aria-selected={selecting ? sel.has(it.id) : undefined}>
+                {check(it)}
+                <div className="gs-card" role="cell">
+                  <Link href={`/app/cards/${it.productId}`} className="gs-thumb"><CardThumb item={it} width={52} /></Link>
+                  <div className="gs-card-text">
+                    <Link href={`/app/cards/${it.productId}`} className="item-name">{short(it.name)}{it.number ? ` – ${it.number}` : ""}</Link>
+                    <span className="small muted gs-set">{it.setName}</span>
+                    <span className="chip-mini">{itemLabel(it)}</span>
+                  </div>
+                </div>
+                <span className="gs-cell" role="cell" data-label="Qty">{it.quantity}</span>
+                <span className={`gs-cell sensitive ${isOwnValue(it) ? "own-value" : ""}`} role="cell" data-label="Current value">{money(v)}</span>
+                {gradeTable.grades.map((g) => {
+                  const p = prices[g.key];
+                  const cls = p === null || p === undefined ? "muted" : v === null ? "" : p > v + 0.5 ? "up" : p < v - 0.5 ? "down" : "";
+                  return <span key={g.key} className={`gs-cell sensitive ${cls}`} role="cell" data-label={g.name} title={p == null ? `No recent ${g.name} sales` : undefined}>{p == null ? "—" : money(p, 0)}</span>;
+                })}
+                <div className="gs-menu" role="cell">
+                  <button type="button" className="gs-menu-btn" aria-label={`More for ${short(it.name)}`} aria-expanded={menu === it.id} aria-haspopup="menu"
+                    onClick={() => setMenu(menu === it.id ? null : it.id)}>
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+                  </button>
+                  {menu === it.id && (
+                    <div className="gs-menu-pop" role="menu">
+                      <Link role="menuitem" href={`/app/cards/${it.productId}`}>Open card</Link>
+                      <button type="button" role="menuitem" onClick={() => { setMenu(null); setErrors({}); setEditing(it.id); }}>Edit</button>
+                      {watched.has(it.productId) ? <Link role="menuitem" href="/app/watches">🔔 Alert set</Link>
+                        : <button type="button" role="menuitem" disabled={pending} onClick={() => { setMenu(null); watch(it); }}>🔔 Sell alert</button>}
+                      <button type="button" role="menuitem" disabled={pending} onClick={() => { setMenu(null); act(() => setItemsGrading([it.id], false), `${short(it.name)} taken out of ${GRADING_BINDER.name}.`); }}>✕ Not for grading</button>
+                      <button type="button" role="menuitem" className="danger-link" disabled={pending}
+                        onClick={() => { setMenu(null); if (window.confirm(`Remove ${short(it.name)} from your collection?`)) act(() => removeItem(it.id), "Removed."); }}>Remove from collection</button>
+                    </div>
+                  )}
+                </div>
+                {editing === it.id && (
+                  <div className="item-edit gs-edit">
+                    {products[it.productId] ? (
+                      <ItemForm product={products[it.productId]} initial={it} binders={binders} allowList={false} submitLabel="Save changes" onSubmit={(input) => save(it.id, input)} pending={pending} errors={errors} />
+                    ) : <p className="muted small">Prices for this card are still loading. Try again in a moment.</p>}
+                    <button type="button" className="btn sm" onClick={() => setEditing(null)}>Close</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="item-list">
