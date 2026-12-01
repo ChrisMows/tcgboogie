@@ -199,3 +199,56 @@ export function gradingMath(c, target = "PSA", tierIndex = 0, opts = {}) {
   return { grader: t.grader, top: g.top, next: g.next ?? null, feeTop, feeNext, cost, costNext, tier, bumped, profit10, profit9, verdict,
     topName: gradeName(t.grader, t.top), nextName: gradeName(t.grader, t.next), topShort: gradeLabel(t.grader, t.top) };
 }
+
+// ---------- the Selected for Grading binder's "if they grade" values (app/app/collection/binders/[id]) ----------
+// Each grader's grades to show: the 9, then its 10s (CGC's Gem Mint and Pristine, BGS's Pristine and Black Label, with
+// BGS's usual top 9.5 between). key: the graded price key (lib/collection.js gradeKey).
+export const BINDER_GRADES = Object.fromEntries(["PSA", "CGC", "BGS", "SGC", "TAG"].map((grader) => {
+  const grades = grader === "CGC" ? ["9", "10", "10 Pristine"] : grader === "BGS" ? ["9", "9.5", "10", "10 Black Label"] : ["9", "10"];
+  return [grader, grades.map((g) => ({ grade: g, key: gradeKey(grader, g), name: gradeName(grader, g), short: gradeLabel(grader, g) }))];
+}));
+
+/**
+ * The binder's cards for the value panel, with every grader's prices for the grades above (null = no reliable recent
+ * sales). current: today's value per copy (the collection's own figure).
+ */
+export function binderGradeCards(items, products) {
+  const keys = [...new Set(Object.values(BINDER_GRADES).flat().map((g) => g.key))];
+  return items.map((it) => {
+    const p = products[it.productId];
+    return {
+      id: it.id, productId: it.productId, name: it.name, setName: it.setName || null, number: it.number || null, image: it.image || null,
+      label: it.kind === "graded" ? gradeName(it.grader, it.grade) : it.condition || "Raw",
+      quantity: it.quantity || 1, current: it.unitValue ?? it.customValue ?? null,
+      prices: Object.fromEntries(keys.map((k) => [k, reliable(p?.graded?.[k])])),
+    };
+  });
+}
+
+/**
+ * Totals for one grader: { current, grades: [{ ...grade, total, priced, missing }], cost }. A card with no sales at a
+ * grade counts at today's value there (so totals compare like for like) and is counted in `missing`. cost: grading every
+ * copy at the cheapest level that takes it at its top-grade value, shipping included (gradingCost).
+ */
+export function binderGradeTotals(cards, grader) {
+  const grades = BINDER_GRADES[grader] || BINDER_GRADES.PSA;
+  let current = 0, cost = 0, copies = 0;
+  for (const c of cards) {
+    current += (c.current ?? 0) * c.quantity;
+    copies += c.quantity;
+    const top = Math.max(...grades.map((g) => c.prices[g.key] ?? 0), c.current ?? 0);
+    cost += gradingCost(grader in GRADING_COMPANIES ? grader : "PSA", 0, top).cost * c.quantity;
+  }
+  return {
+    current, copies, cost,
+    grades: grades.map((g) => {
+      let total = 0, missing = 0;
+      for (const c of cards) {
+        const v = c.prices[g.key];
+        if (v === null || v === undefined) { missing += c.quantity; total += (c.current ?? 0) * c.quantity; } else total += v * c.quantity;
+      }
+      return { ...g, total, missing };
+    }),
+  };
+}
+

@@ -1970,6 +1970,70 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
 .binder-tile.built-in { border-color: rgba(211, 255, 102, 0.35); background: linear-gradient(180deg, rgba(211, 255, 102, 0.06), transparent 60%), var(--panel-2); }
 .binder-badge { margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
 .grade-tag { color: var(--accent); font-weight: 600; }
+
+/* A binder's own page (app/app/collection/binders/[id]): a header unlike the Collection's, then its cards. */
+.binder-hero { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 22px; margin-bottom: 18px; border: 1px solid var(--border); border-radius: 16px;
+  background: linear-gradient(135deg, var(--panel-2), var(--panel)); }
+.binder-hero.built-in { border-color: rgba(211, 255, 102, 0.35); background: radial-gradient(120% 140% at 0% 0%, rgba(211, 255, 102, 0.09), transparent 55%), var(--panel); }
+.binder-hero-text { min-width: 0; }
+.binder-hero h1 { font-size: 30px; margin: 6px 0 6px; }
+.binder-hero h1 .binder-badge { font-size: 11px; vertical-align: 6px; }
+.binder-hero p { margin: 0 0 14px; max-width: 520px; font-size: 14px; }
+.binder-back { font-size: 13px; color: var(--muted); }
+.binder-back:hover { color: var(--accent); text-decoration: none; }
+.binder-hero-stats { display: flex; gap: 28px; }
+.binder-hero-stats div { display: flex; flex-direction: column; }
+.binder-hero-stats b { font: 600 24px var(--font-head), sans-serif; }
+.binder-hero-stats span { font-size: 12px; color: var(--muted); }
+.binder-hero-peek { display: flex; flex: none; align-items: flex-end; }
+.binder-hero-peek > * { margin-left: -18px; transform: rotate(-4deg); filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5)); }
+.binder-hero-peek > *:nth-child(even) { transform: rotate(4deg) translateY(-6px); }
+.binder-hero-peek > *:first-child { margin-left: 0; }
+.binder-cards-head { font-size: 18px; margin: 6px 0 12px; }
+
+/* The Selected for Grading binder's "If they grade" panel (components/GradingBinderValues.js). */
+.gb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.gb-head h2 { font-size: 20px; margin: 0 0 4px; }
+.gb-head p { margin: 0; max-width: 520px; }
+.gb-graders button { padding: 7px 14px; font-weight: 600; }
+.gb-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.gb-tile { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); min-width: 0; }
+.gb-tile.now { background: transparent; }
+.gb-tile-label { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-tile b { font: 600 22px var(--font-head), sans-serif; }
+.gb-tile-diff { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.gb-tile-diff.up { color: var(--accent); }
+.gb-tile-diff.down { color: var(--bad); }
+.gb-bars { display: grid; gap: 8px; margin-bottom: 14px; }
+.gb-bar-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) 84px; align-items: center; gap: 10px; font-size: 13px; }
+.gb-bar-label { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gb-bar-track { height: 14px; display: block; }
+.gb-bar { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--accent); transition: width 0.35s ease; }
+.gb-bar.now { background: #6b7280; }
+.gb-bar-row:hover .gb-bar { filter: brightness(1.12); }
+.gb-bar-value { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.gb-notes { margin: 0 0 14px; line-height: 1.5; }
+.gb-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+.gb-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gb-table th, .gb-table td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.gb-table thead th { font-size: 12px; font-weight: 600; color: var(--muted); background: var(--panel-2); }
+.gb-table tbody tr:last-child th, .gb-table tbody tr:last-child td { border-bottom: 0; }
+.gb-table th[scope="row"], .gb-table thead th:first-child { text-align: left; }
+.gb-table th[scope="row"] { font-weight: 600; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.gb-table th[scope="row"] a { color: var(--text); display: block; overflow: hidden; text-overflow: ellipsis; }
+.gb-table th[scope="row"] .small { display: block; font-weight: 400; }
+.gb-table td.up { color: var(--accent); }
+@media (max-width: 599px) {
+  .binder-hero { padding: 16px; }
+  .binder-hero h1 { font-size: 24px; }
+  .binder-hero-peek { display: none; }
+  .gb-graders { width: 100%; }
+  .gb-graders button { flex: 1; padding: 8px 0; }
+  .gb-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gb-tile b { font-size: 19px; }
+  .gb-bar-row { grid-template-columns: 84px minmax(0, 1fr) 70px; gap: 8px; font-size: 12.5px; }
+  .gb-table th[scope="row"] { max-width: 140px; }
+}
 .grading-mark { flex: none; display: inline-flex; color: var(--accent); opacity: 0.9; }
 
 /* Graded copies show slabbed (components/CardThumb.js), in each grading company's style. Everything is sized from

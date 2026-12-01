@@ -56,7 +56,7 @@ export default function BinderTab({ binders, items }) {
         <div className="binder-grid">
           {tiles.map((t) => (
             <div key={t.id} className={`binder-tile ${t.loose ? "loose" : ""} ${t.builtIn ? "built-in" : ""}`}>
-              <Link href={`/app/collection?binder=${t.id}`} className="binder-peek" aria-label={`Open ${t.name}`}>
+              <Link href={`/app/collection/binders/${t.id}`} className="binder-peek" aria-label={`Open ${t.name}`}>
                 {t.top.length ? t.top.map((it) => <CardThumb key={it.id} item={it} width={58} />)
                   : <span className="small muted">{t.builtIn ? "Press and hold cards, then ✓ For grading" : "No cards yet"}</span>}
               </Link>
@@ -72,7 +72,7 @@ export default function BinderTab({ binders, items }) {
                   <button type="button" className="btn sm ghost" onClick={() => setRenaming(null)}>Cancel</button>
                 </form>
               ) : (
-                <Link href={`/app/collection?binder=${t.id}`} className="binder-name"><b>{t.name}</b>{t.builtIn && <span className="binder-badge">Built in</span>}</Link>
+                <Link href={`/app/collection/binders/${t.id}`} className="binder-name"><b>{t.name}</b>{t.builtIn && <span className="binder-badge">Built in</span>}</Link>
               )}
               <div className="small muted">{t.cards} {t.cards === 1 ? "card" : "cards"} · <span className="sensitive">{money(t.value)}</span></div>
               {!t.loose && !t.builtIn && renaming !== t.id && (

@@ -61,7 +61,7 @@ function WatchButton({ item, watched, onWatch, pending }) {
   );
 }
 
-export default function CollectionView({ items, binders, products, watched: watchedIds, tab, isDemo, initialBinder = "all" }) {
+export default function CollectionView({ items, binders, products, watched: watchedIds, tab, isDemo, initialBinder = "all", hideBinder = false, empty = null }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [binder, setBinder] = useState(initialBinder);
@@ -210,7 +210,7 @@ export default function CollectionView({ items, binders, products, watched: watc
               onClick={(e) => { setQ(""); e.currentTarget.parentElement.querySelector("input")?.focus(); }}>✕</button>
           )}
         </div>
-        {!wishlist && (
+        {!wishlist && !hideBinder && (
           <select value={binder} onChange={(e) => setBinder(e.target.value)} aria-label="Binder">
             <option value="all">All binders</option>
             <option value={GRADING_BINDER.id}>{GRADING_BINDER.name}</option>
@@ -240,7 +240,7 @@ export default function CollectionView({ items, binders, products, watched: watc
       )}
       {shown.length === 0 ? (
         <div className="panel empty-state">
-          {items.length === 0 ? (
+          {items.length === 0 && empty ? empty : items.length === 0 ? (
             wishlist ? <>Your wishlist is empty. Tap ♡ on any card in a set, or on a card&apos;s page, to add it.</>
               : <>Nothing here yet. Use <b>Add cards</b> above, or <Link href="/app/collection/sets">browse a set</Link> and tap the cards you own.</>
           ) : binder === GRADING_BINDER.id && !items.some((it) => it.forGrading) ? (
