@@ -250,7 +250,7 @@ export default function CollectionView({ items, binders, products, watched: watc
       ) : view === "grid" ? (
         <div className="tile-grid">
           {shown.map((it) => (
-            <div className={`tile coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""}`} key={it.id} {...pressProps(it)}
+            <div className={`tile coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""} ${!wishlist && it.forGrading ? "for-grading" : ""}`} key={it.id} {...pressProps(it)}
               aria-selected={selecting ? sel.has(it.id) : undefined}>
               {check(it)}
               <Link href={`/app/cards/${it.productId}`} className="tile-link">
@@ -288,7 +288,7 @@ export default function CollectionView({ items, binders, products, watched: watc
             const paid = it.purchasePrice;
             const gain = v !== null && paid !== null && paid !== undefined ? (v - paid) * it.quantity : null;
             return (
-              <div className={`item-row coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""}`} key={it.id} {...pressProps(it)}
+              <div className={`item-row coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""} ${!wishlist && it.forGrading ? "for-grading" : ""}`} key={it.id} {...pressProps(it)}
                 aria-selected={selecting ? sel.has(it.id) : undefined}>
                 {check(it)}
                 <div className="item-main">

@@ -767,6 +767,9 @@ a.deal-tile:hover { text-decoration: none; transform: translateY(-3px); border-c
 .coll-press.selecting { cursor: pointer; }
 .coll-press.selecting:hover { transform: none; }
 .coll-press.selecting .item-actions, .coll-press.selecting .stepper { opacity: 0.35; pointer-events: none; }
+/* Marked "Selected for grading": a faint lime edge and a glow fading down from the top, well under select mode's
+   picked look (below, which wins) so the two never read the same. */
+.coll-press.for-grading { border-color: rgba(211, 255, 102, 0.3); background: linear-gradient(180deg, rgba(211, 255, 102, 0.045), transparent 70%), var(--panel); }
 .coll-press.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; background: var(--accent-soft); }
 .sel-check { position: absolute; top: 8px; left: 8px; z-index: 2; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
   border: 2px solid #fff; background: rgba(0, 0, 0, 0.45); color: #0b0e12; font: 700 14px/1 sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); pointer-events: none; }
