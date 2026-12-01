@@ -62,7 +62,7 @@ export default function GradingBinder({ cards, ...view }) {
             <p className="gs-note">
               Value changes shown before fees.{gaps.length > 0 && <> * Cards with no recent sales at a grade count at today&apos;s value there.</>} No grade is guaranteed.
             </p>
-            <Link href="/app/collection/grading" className="gs-worth">Worth grading? <span aria-hidden="true">↗</span></Link>
+            <Link href="/app/collection/grading?binder=grading" className="gs-worth">Worth grading? <span aria-hidden="true">↗</span></Link>
           </div>
         </section>
       )}

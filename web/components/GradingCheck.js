@@ -48,8 +48,8 @@ export function GradingTile({ c, dim, href }) {
         {c.fresh && <span className="badge accent gr-fresh">{c.fresh}</span>}
         <div className={`gr-profit ${c.profit10 >= 0 ? "up" : "down"}`}>{plus(c.profit10)}</div>
         <span className="small muted">profit as a {top}</span>
-        <div className="gr-flow" aria-label={`Raw ${money(c.raw)}, ${top} ${money(c.top)}${c.next !== null ? `, ${next} ${money(c.next)}` : ""}`}>
-          <span><i>Raw</i>{money(c.raw)}</span>
+        <div className="gr-flow" aria-label={`${c.from || "Raw"} ${money(c.raw)}, ${top} ${money(c.top)}${c.next !== null ? `, ${next} ${money(c.next)}` : ""}`}>
+          <span><i>{c.from || "Raw"}</i>{money(c.raw)}</span>
           <span className="gr-arrow" aria-hidden="true">→</span>
           <span><i>{top}</i>{money(c.top)}</span>
           {c.next !== null && <span className="gr-nine"><i>{next}</i>{money(c.next)}</span>}
@@ -75,8 +75,12 @@ function AddPrompt({ children }) {
   );
 }
 
-/** "Worth grading?": which raw Near Mint cards you own would pay off graded, at the grader and cost you pick. */
-export default function GradingCheck({ candidates, rawCards, ownedCards, full }) {
+/**
+ * "Worth grading?": which raw Near Mint cards you own would pay off graded, at the grader and cost you pick.
+ * binder: just the Selected for Grading binder's cards (app/app/collection/grading?binder=grading), slabs and any
+ * condition included (lib/grading.js binderCandidates); the wording then talks about the binder, not raw cards.
+ */
+export default function GradingCheck({ candidates, rawCards, ownedCards, full, binder = false }) {
   const [target, setTarget] = useState("PSA"); // the grade to aim for (GRADE_TARGETS)
   const t = GRADE_TARGETS[target];
   const [tier, setTier] = useState(0); // the cheapest service level
@@ -100,6 +104,21 @@ export default function GradingCheck({ candidates, rawCards, ownedCards, full })
   const elsewhere = TARGETS.filter((g) => g !== target && counts[g] > 0);
   const pick = (g) => { setTarget(g); setTier(0); setOwn(null); setShowSkip(false); };
 
+  const yours = binder ? "the cards in your binder" : "your raw cards";
+  const tileKey = (c) => c.key || `${c.productId}:${c.printing}`;
+
+  if (binder && rawCards === 0) {
+    return (
+      <div className="panel gr-empty">
+        <div className="gr-empty-icon" aria-hidden="true">💎</div>
+        <div className="gr-empty-text">
+          <b>No cards to check in your Selected for Grading binder</b>
+          <span className="muted">Mark cards for grading (press and hold them on your Collection, then ✓ For grading) and they show up here.</span>
+        </div>
+        <Link href="/app/collection" className="btn primary">Go to Collection</Link>
+      </div>
+    );
+  }
   if (rawCards === 0) {
     return (
       <AddPrompt>
@@ -125,8 +144,8 @@ export default function GradingCheck({ candidates, rawCards, ownedCards, full })
             <>
               <div className="gr-hero-num">None yet</div>
               <div className="muted">
-                {all.length ? `We checked ${all.length} of your raw ${all.length === 1 ? "card" : "cards"}: none would pay off as a ${name} at ${costLabel} a card plus shipping.`
-                  : `None of your raw Near Mint cards have enough recent ${name} sales to check yet.`}
+                {all.length ? `We checked ${all.length} of ${binder ? "the cards in your binder" : `your raw ${all.length === 1 ? "card" : "cards"}`}: none would pay off as a ${name} at ${costLabel} a card plus shipping.`
+                  : `None of ${binder ? "the cards in your binder" : "your raw Near Mint cards"} have enough recent ${name} sales to check yet.`}
                 {elsewhere.length > 0 && <> Try {elsewhere.map((g, i) => <span key={g}>{i ? " or " : ""}<button type="button" className="link-btn" onClick={() => pick(g)}>{targetName(g)}</button></span>)}.</>}
               </div>
             </>
@@ -172,7 +191,7 @@ export default function GradingCheck({ candidates, rawCards, ownedCards, full })
 
       {all.length > 0 && (
         <div className="gr-legend small muted" aria-hidden="true">
-          <span className="gr-eq"><b>{name} price</b> − <b>eBay fee</b> − <b>raw price</b> − <b>{costLabel} grading + shipping</b> = <b className="up">profit</b></span>
+          <span className="gr-eq"><b>{name} price</b> − <b>eBay fee</b> − <b>{binder ? "value today" : "raw price"}</b> − <b>{costLabel} grading + shipping</b> = <b className="up">profit</b></span>
           <span><span className="badge good">✓ Safe bet</span> a {nextShort} still pays</span>
           <span><span className="badge warn">Needs a {topShort}</span> riskier</span>
         </div>
@@ -180,7 +199,7 @@ export default function GradingCheck({ candidates, rawCards, ownedCards, full })
 
       {shown.length > 0 && (
         <div className="gr-grid">
-          {shown.map((c) => <GradingTile key={`${c.productId}:${c.printing}`} c={c} />)}
+          {shown.map((c) => <GradingTile key={tileKey(c)} c={c} />)}
         </div>
       )}
       {!full && worth.length > FREE_ROWS && (
@@ -196,11 +215,11 @@ export default function GradingCheck({ candidates, rawCards, ownedCards, full })
           <button type="button" className="link-btn small" onClick={() => setShowSkip(!showSkip)} aria-expanded={showSkip}>
             {showSkip ? "Hide" : "Show"} {skip.length} {skip.length === 1 ? "card" : "cards"} not worth grading as a {name}
           </button>
-          {showSkip && <div className="gr-grid">{skip.map((c) => <GradingTile key={`${c.productId}:${c.printing}`} c={c} dim />)}</div>}
+          {showSkip && <div className="gr-grid">{skip.map((c) => <GradingTile key={tileKey(c)} c={c} dim />)}</div>}
         </div>
       )}
 
-      {worth.length === 0 && (
+      {worth.length === 0 && !binder && (
         <AddPrompt>
           <b>Got more raw cards?</b>
           <span className="muted">Add them and we&apos;ll check every one against recent graded sales.</span>
@@ -208,7 +227,8 @@ export default function GradingCheck({ candidates, rawCards, ownedCards, full })
       )}
 
       <p className="hint">
-        {unchecked > 0 && <>{unchecked} of your raw cards {unchecked === 1 ? "has" : "have"} too few recent {name} sales to check. </>}
+        {unchecked > 0 && <>{unchecked} of {yours} {unchecked === 1 ? "has" : "have"} too few recent {name} sales to check. </>}
+        {binder && <>A slab is counted at what it&apos;s worth today, the value you&apos;d give up to crack it and send it in again or cross it over. </>}
         {EBAY_FEE_NOTE} Grading prices are the graders&apos; published prices as of {GRADING_PRICES_MONTH}; they change often, so pick “My own price” if yours differ. A card worth more than a level allows is priced at the level it needs. Sale prices are recent graded sales. No grade is guaranteed: look at centering, corners, edges and surface first.
       </p>
     </>

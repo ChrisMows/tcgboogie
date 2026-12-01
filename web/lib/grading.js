@@ -1,7 +1,7 @@
 // "Is this card worth grading?" Raw Near Mint copies you own, compared with what the same card sells for graded
 // (recent sales, reliable data only) at the grader and service level you pick. Shared by the server (finding
 // candidates) and the page (re-working the numbers when the member changes grader, service level or shipping).
-import { gradeKey, gradeLabel, gradeName } from "@/lib/collection";
+import { COND_SHORT, gradeKey, gradeLabel, gradeName, marketValue } from "@/lib/collection";
 
 export const MIN_PROFIT = 25; // below this a top grade isn't worth the wait and the risk
 export const FLIP_FILTER_LIMIT = 5; // saved filters (tabs) a member can keep on Grade & Flip
@@ -177,6 +177,37 @@ export function gradingCandidates(owned, products) {
     out.push({ productId: it.productId, name: it.name, setName: it.setName, number: it.number, image: it.image, printing: it.printing, copies, raw, grades });
   }
   return out;
+}
+
+/**
+ * Worth grading? for the Selected for Grading binder (?binder=grading): every card marked for grading, in the same shape
+ * as gradingCandidates, but slabs and raw cards in any condition too (a slab may be worth cracking and regrading, or
+ * crossing over). raw: what the copy is worth today as it is (its condition's raw price, or the slab's value), the
+ * figure the maths sets against the graded price. from: how it reads on the tile ("Raw", "Raw · LP", "PSA 9").
+ */
+export function binderCandidates(items, products) {
+  const groups = new Map();
+  for (const it of items) {
+    if (!it.forGrading || it.list !== "owned" || it.productType !== "card" || it.kind === "sealed") continue;
+    const slab = it.kind === "graded";
+    const key = slab ? `${it.productId}:${it.grader}:${it.grade}` : `${it.productId}:${it.printing || ""}:${it.condition || ""}`;
+    const g = groups.get(key);
+    if (g) { g.copies += it.quantity || 1; continue; }
+    const p = products[it.productId];
+    const raw = (p ? marketValue(p, it) : null) ?? it.unitValue ?? it.customValue ?? null;
+    if (!raw) continue;
+    const grades = {};
+    for (const [id, t] of Object.entries(GRADE_TARGETS)) {
+      grades[id] = { top: reliable(p?.graded?.[gradeKey(t.grader, t.top)]), next: reliable(p?.graded?.[gradeKey(t.grader, t.next)]) };
+    }
+    const cond = COND_SHORT[it.condition] || it.condition || "NM";
+    groups.set(key, {
+      productId: it.productId, name: it.name, setName: it.setName, number: it.number, image: it.image, printing: it.printing, key,
+      kind: it.kind, grader: it.grader, grade: it.grade, copies: it.quantity || 1, raw, grades,
+      from: slab ? gradeName(it.grader, it.grade) : cond === "NM" ? "Raw" : `Raw · ${cond}`,
+    });
+  }
+  return [...groups.values()];
 }
 
 /**
