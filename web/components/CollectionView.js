@@ -112,7 +112,7 @@ export default function CollectionView({ items, binders, products, watched: watc
       const r = await setItemsGrading([it.id], on);
       if (r?.ok === false) { setGradeOverride((g) => { const n = { ...g }; delete n[it.id]; return n; }); return show(r.error || "That didn't save. Please try again.", null, "bad"); }
       show(on ? `${short(it.name)} selected for grading.` : `${short(it.name)} taken out of ${GRADING_BINDER.name}.`,
-        on && binder !== GRADING_BINDER.id ? { href: `/app/collection?binder=${GRADING_BINDER.id}`, label: "See binder" } : null);
+        on && binder !== GRADING_BINDER.id ? { href: "/app/collection?tab=binders", label: "See binder" } : null);
       router.refresh();
     });
   };
@@ -271,6 +271,7 @@ export default function CollectionView({ items, binders, products, watched: watc
                 <div className="tile-meta">{it.setName}{it.number ? ` · ${it.number.split("/")[0]}` : ""}</div>
                 <div className="tile-foot">
                   <span className="chip-mini">{itemLabel(it)}</span>
+                  {!wishlist && !selecting && canGrade(it) && <GradeToggle item={it} pending={pending} onToggle={gradeTo} icon />}
                 </div>
                 <div className={`tile-value ${isOwnValue(it) ? "own-value" : ""}`} title={isOwnValue(it) ? "You typed this value in; it isn't a market price" : undefined}>
                   {money(unitValue(it) !== null ? unitValue(it) * (wishlist ? 1 : it.quantity) : null)}
@@ -279,9 +280,6 @@ export default function CollectionView({ items, binders, products, watched: watc
                 </div>
                 <DayChange it={it} quantity={wishlist ? 1 : it.quantity} />
               </Link>
-              {!wishlist && !selecting && canGrade(it) && (
-                <div className="tile-grade"><GradeToggle item={it} pending={pending} onToggle={gradeTo} /></div>
-              )}
               {wishlist && !selecting && (
                 <div className="tile-actions">
                   <button type="button" className="btn sm primary" disabled={pending} onClick={() => act(() => moveToCollection(it.id), `${short(it.name)} moved to your collection 🎉`)}>Got it</button>
@@ -334,7 +332,7 @@ export default function CollectionView({ items, binders, products, watched: watc
                 )}
                 <div className="item-actions">
                   {wishlist && <button type="button" className="btn sm primary" disabled={pending} onClick={() => act(() => moveToCollection(it.id), `${short(it.name)} moved to your collection 🎉`)}>Got it</button>}
-                  {!wishlist && canGrade(it) && <GradeToggle item={it} pending={pending} onToggle={gradeTo} compact />}
+                  {!wishlist && canGrade(it) && <GradeToggle item={it} pending={pending} onToggle={gradeTo} icon />}
                   <WatchButton item={it} watched={watched.has(it.productId)} onWatch={watch} pending={pending} />
                   {!wishlist && <button type="button" className="btn sm" data-tour="item-edit" onClick={() => { setErrors({}); setEditing(editing === it.id ? null : it.id); }}>{editing === it.id ? "Close" : "Edit"}</button>}
                   <button type="button" className="btn sm danger" disabled={pending} aria-label={`Remove ${it.name}`}

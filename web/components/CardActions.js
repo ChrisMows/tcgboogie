@@ -270,7 +270,7 @@ export default function CardActions({ product, mine, binders, watch, plan, price
   const gradeTo = (it, on) => {
     setGradeOverride((g) => ({ ...g, [it.id]: on }));
     run(() => setItemsGrading([it.id], on), on ? "Selected for grading." : `Taken out of ${GRADING_BINDER.name}.`,
-      on ? { href: `/app/collection?binder=${GRADING_BINDER.id}`, label: "See binder" } : null);
+      on ? { href: "/app/collection?tab=binders", label: "See binder" } : null);
   };
 
   const closeConfirm = () => { confirmRef.current?.close(); setConfirm(null); };
@@ -346,7 +346,7 @@ export default function CardActions({ product, mine, binders, watch, plan, price
                     label={owned.length > 1 ? copyName(it) : null} onToggle={gradeTo} />
                 ))}
                 {owned.some((it) => (it.id in gradeOverride ? gradeOverride[it.id] : it.forGrading)) && (
-                  <Link href={`/app/collection?binder=${GRADING_BINDER.id}`} className="small own-grading-link">See your {GRADING_BINDER.name} binder →</Link>
+                  <Link href="/app/collection?tab=binders" className="small own-grading-link">See your {GRADING_BINDER.name} binder →</Link>
                 )}
               </div>
             )}

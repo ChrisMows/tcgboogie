@@ -1973,18 +1973,20 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
 .grade-toggle-box { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid currentColor; display: grid; place-items: center; font-size: 11px; line-height: 1; }
 .grade-toggle.on .grade-toggle-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .grade-toggle-text { white-space: nowrap; }
-.grade-toggle-short { display: none; white-space: nowrap; }
 .grade-toggle-sub { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.grade-toggle.compact { width: auto; min-height: 30px; padding: 4px 9px; font-size: 12.5px; }
-.tile-grade { padding: 0 10px 10px; }
+/* The icon-only toggle on collection tiles (in the chip row, so the tile doesn't grow) and list rows. */
+.grade-icon { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -4px 0; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
+.grade-icon:hover { border-color: #65784c; color: var(--text); }
+.grade-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.grade-icon.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.grade-icon[aria-disabled="true"] { opacity: 0.6; cursor: default; }
+.item-actions .grade-icon { width: 32px; height: 32px; margin: 0; }
 .grade-tag { color: var(--accent); font-weight: 600; }
 .own-grading { display: grid; gap: 6px; margin-top: 12px; }
 .own-grading-link { justify-self: start; }
 @media (max-width: 599px) {
-  .tile-grade { padding: 0 8px 8px; }
   .grade-toggle { min-height: 38px; font-size: 12.5px; padding: 6px 8px; gap: 6px; }
-  .tile-grade .grade-toggle-text { display: none; }
-  .tile-grade .grade-toggle-short { display: inline; }
+  .grade-icon { width: 30px; height: 30px; }
 }
 
 /* Graded copies show slabbed (components/CardThumb.js), in each grading company's style. Everything is sized from
