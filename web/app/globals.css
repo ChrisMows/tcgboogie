@@ -1434,7 +1434,7 @@ details.era > .set-grid { margin-bottom: 14px; }
 /* Phones: a smaller, centered card picture so the name, price and buttons show on the first screen */
 .card-hero-art .thumb { min-width: 0 !important; }
 @media (max-width: 600px) {
-  .card-hero-art { max-width: 190px; margin: 0 auto; }
+  .card-hero-art { width: 100%; max-width: 190px; margin: 0 auto; }
 }
 
 /* Phones: bottom tab bar instead of the sideways-scrolling strip */
@@ -2857,7 +2857,7 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 /* 3D card viewer (components/CardViewer3D.js): tap a card's picture to hold it, spin it, flip it, tilt it */
 .cv-open { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; border-radius: 12px; }
 /* A slab thumbnail in a narrow column (phones): shrink to fit instead of overflowing its fixed width. */
-.cv-open .slab, .cs-slide .slab { min-width: 0 !important; max-width: 100%; }
+.cv-open .slab, .cs-slide .slab { width: 100% !important; min-width: 0 !important; }
 .cv-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .cv-hint { position: absolute; right: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; font: 700 11px var(--font-head), sans-serif; letter-spacing: 0.08em;
   color: #0b0e12; background: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5); opacity: 0.92; transition: transform 0.15s; }
@@ -2923,7 +2923,7 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .cs { width: 100%; }
 .cs-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; border-radius: 12px; }
 .cs-track::-webkit-scrollbar { display: none; }
-.cs-slide { flex: 0 0 100%; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; padding: 4px 0 10px; }
+.cs-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; padding: 4px 0 10px; }
 .cs-slide > * { margin: 0 auto; }
 .cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
 .cs-arrow { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; flex: none; }
