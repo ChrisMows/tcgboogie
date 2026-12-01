@@ -1963,31 +1963,10 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
 .binder-tools .danger-link { color: var(--bad); }
 .binder-rename { display: flex; gap: 6px; }
 .binder-rename input { flex: 1; min-width: 0; }
-/* The built-in Selected for Grading binder (lib/collection.js GRADING_BINDER) and the toggle that fills it. */
+/* The built-in Selected for Grading binder (lib/collection.js GRADING_BINDER). */
 .binder-tile.built-in { border-color: rgba(211, 255, 102, 0.35); background: linear-gradient(180deg, rgba(211, 255, 102, 0.06), transparent 60%), var(--panel-2); }
 .binder-badge { margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
-.grade-toggle { display: inline-flex; align-items: center; gap: 7px; width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-align: left; transition: border-color 0.15s, background 0.15s, color 0.15s; }
-.grade-toggle:hover:not(:disabled) { border-color: #65784c; color: var(--text); }
-.grade-toggle:disabled { opacity: 0.6; cursor: default; }
-.grade-toggle.on { border-color: rgba(211, 255, 102, 0.5); background: var(--accent-soft); color: var(--accent); }
-.grade-toggle-box { flex: none; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid currentColor; display: grid; place-items: center; font-size: 11px; line-height: 1; }
-.grade-toggle.on .grade-toggle-box { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.grade-toggle-text { white-space: nowrap; }
-.grade-toggle-sub { margin-left: auto; font-weight: 500; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* The icon-only toggle on collection tiles (in the chip row, so the tile doesn't grow) and list rows. */
-.grade-icon { flex: none; display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -4px 0; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s; }
-.grade-icon:hover { border-color: #65784c; color: var(--text); }
-.grade-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.grade-icon.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.grade-icon[aria-disabled="true"] { opacity: 0.6; cursor: default; }
-.item-actions .grade-icon { width: 32px; height: 32px; margin: 0; }
 .grade-tag { color: var(--accent); font-weight: 600; }
-.own-grading { display: grid; gap: 6px; margin-top: 12px; }
-.own-grading-link { justify-self: start; }
-@media (max-width: 599px) {
-  .grade-toggle { min-height: 38px; font-size: 12.5px; padding: 6px 8px; gap: 6px; }
-  .grade-icon { width: 30px; height: 30px; }
-}
 
 /* Graded copies show slabbed (components/CardThumb.js), in each grading company's style. Everything is sized from
    the slab's own width (cqw), so it works from tiny list rows to the pack-opening reveal. */

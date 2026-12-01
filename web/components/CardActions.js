@@ -4,11 +4,10 @@ import { revealCard } from "@/lib/reveal";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import GradeToggle from "@/components/GradeToggle";
 import ItemForm from "@/components/ItemForm";
 import { useToast } from "@/components/Toast";
-import { addItem, changeQuantity, dealAlertForCard, editItem, moveToCollection, quickAdd, removeFromWishlist, removeItem, setItemsGrading, watchProduct } from "@/app/app/collection/actions";
-import { CONDITIONS, GRADERS, GRADING_BINDER, canGrade, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, unitValue } from "@/lib/collection";
+import { addItem, changeQuantity, dealAlertForCard, editItem, moveToCollection, quickAdd, removeFromWishlist, removeItem, watchProduct } from "@/app/app/collection/actions";
+import { CONDITIONS, GRADERS, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, unitValue } from "@/lib/collection";
 import AlertSheet from "@/components/AlertSheet";
 import DealSheet from "@/components/DealSheet";
 
@@ -264,15 +263,6 @@ export default function CardActions({ product, mine, binders, watch, plan, price
     router.refresh();
   });
 
-  // Selected for grading: shown at once, then saved (cleared when the page's fresh copies arrive).
-  const [gradeOverride, setGradeOverride] = useState({});
-  useEffect(() => setGradeOverride({}), [mine]);
-  const gradeTo = (it, on) => {
-    setGradeOverride((g) => ({ ...g, [it.id]: on }));
-    run(() => setItemsGrading([it.id], on), on ? "Selected for grading." : `Taken out of ${GRADING_BINDER.name}.`,
-      on ? { href: "/app/collection?tab=binders", label: "See binder" } : null);
-  };
-
   const closeConfirm = () => { confirmRef.current?.close(); setConfirm(null); };
   const closeAdd = () => setPanel(null);
   // "+ Add a copy" or "+ Add to collection", with its form in a pop-up over the page.
@@ -338,18 +328,6 @@ export default function CardActions({ product, mine, binders, watch, plan, price
                 );
               })}
             </div>
-            {owned.some(canGrade) && (
-              // Selected for grading, per copy: each one marked shows in the built-in Selected for Grading binder.
-              <div className="own-grading" data-tour="own-grading">
-                {owned.filter(canGrade).map((it) => (
-                  <GradeToggle key={it.id} item={{ ...it, forGrading: it.id in gradeOverride ? gradeOverride[it.id] : it.forGrading }} pending={pending}
-                    label={owned.length > 1 ? copyName(it) : null} onToggle={gradeTo} />
-                ))}
-                {owned.some((it) => (it.id in gradeOverride ? gradeOverride[it.id] : it.forGrading)) && (
-                  <Link href="/app/collection?tab=binders" className="small own-grading-link">See your {GRADING_BINDER.name} binder →</Link>
-                )}
-              </div>
-            )}
             {addButton("+ Add a copy")}
             {owned.length > 1 && active && <p className="own-note own-editing">Details below are for <b>{copyName(active)}</b>. Tap a pencil to switch.</p>}
             {active && (

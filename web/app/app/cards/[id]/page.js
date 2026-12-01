@@ -3,6 +3,7 @@ import CopyButton from "@/components/CopyButton";
 import ReportSale from "@/components/ReportSale";
 import { rawSales } from "@/lib/report-sale";
 import MissingPicture from "@/components/MissingPicture";
+import GradingButton from "@/components/GradingButton";
 import SignatureButton from "@/components/SignatureButton";
 import { setLabel } from "@/lib/sets";
 import { GRADE_TARGETS, gradingCandidates, gradingMath } from "@/lib/grading";
@@ -16,7 +17,7 @@ import CardSlabs from "@/components/CardSlabs";
 import ValueChart from "@/components/ValueChart";
 import { creditsLow, getProduct } from "@/lib/catalog";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
-import { COND_SHORT, GRADERS, cardMoney, change, gradeLabel, gradeName, marketValue, money, nmPrice, pct, pokemonName } from "@/lib/collection";
+import { COND_SHORT, GRADERS, canGrade, cardMoney, change, gradeLabel, gradeName, marketValue, money, nmPrice, pct, pokemonName } from "@/lib/collection";
 import { slim } from "@/lib/portfolio";
 import { requireUser } from "@/lib/session";
 import * as store from "@/lib/store";
@@ -193,6 +194,8 @@ export default async function CardPage({ params, searchParams }) {
   const ownedCopies = mine.filter((it) => it.list === "owned").sort((a, b) => (b.unitValue ?? -1) - (a.unitValue ?? -1));
   const ownedIds = new Set(items.filter((it) => it.list === "owned").map((it) => it.id));
   const signatureIds = showcase.items.filter((id) => ownedIds.has(id));
+  // Selected for grading (the icon beside the star): every copy you own that can be graded.
+  const gradable = ownedCopies.filter(canGrade);
   const sigCopy = ownedCopies.find((it) => signatureIds.includes(it.id)) || ownedCopies[0] || null;
   const gradeIdea = (() => {
     // The grader that pays best at its cheapest tier.
@@ -291,6 +294,7 @@ export default async function CardPage({ params, searchParams }) {
         </div>
         <CardAlertIcons watch={watch ? { mode: watch.mode, target: targetPrice(watch), status: watch.status } : null} deals={p.type === "card" && !p.tcg} dealFilter={dealFilter} wished={wished}>
           {sigCopy && <SignatureButton icon itemId={sigCopy.id} on={signatureIds.includes(sigCopy.id)} full={signatureIds.length >= store.SIGNATURE_MAX} />}
+          {gradable.length > 0 && <GradingButton ids={gradable.map((it) => it.id)} on={gradable.some((it) => it.forGrading)} />}
         </CardAlertIcons>
       </div>
 

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
-import GradeToggle from "@/components/GradeToggle";
 import ItemForm from "@/components/ItemForm";
 import { useToast } from "@/components/Toast";
 import {
@@ -67,11 +66,6 @@ export default function CollectionView({ items, binders, products, watched: watc
   const [toast, show] = useToast();
   const wishlist = tab === "wishlist";
   const range = useChartRange(); // the value chart's range: the % changes and the Change sort follow it
-  // Grading marks just tapped, shown before the save comes back (cleared when the page's fresh items arrive).
-  const [gradeOverride, setGradeOverride] = useState({});
-  useEffect(() => setGradeOverride({}), [items]);
-  const lines = useMemo(() => (Object.keys(gradeOverride).length
-    ? items.map((it) => (it.id in gradeOverride ? { ...it, forGrading: gradeOverride[it.id] } : it)) : items), [items, gradeOverride]);
 
   useEffect(() => {
     try { const v = localStorage.getItem("tcg-coll-view"); if (v === "list" || v === "grid") setView(v); } catch {}
@@ -87,7 +81,7 @@ export default function CollectionView({ items, binders, products, watched: watc
       const codes = rarityCodes(rarity);
       return words.every((w) => text.includes(w) || codes.includes(w));
     };
-    const list = lines.filter((it) =>
+    const list = items.filter((it) =>
       (binder === "all" || (binder === GRADING_BINDER.id ? it.forGrading : binder === "none" ? !it.binderId : it.binderId === Number(binder)))
       && (kind === "all" || it.kind === kind)
       && matches(it));
@@ -101,21 +95,9 @@ export default function CollectionView({ items, binders, products, watched: watc
       added: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
     };
     return [...list].sort(by[sort] || by.value);
-  }, [lines, products, q, binder, kind, sort, range]);
+  }, [items, products, q, binder, kind, sort, range]);
 
   const act = (fn, msg) => start(async () => { const r = await fn(); if (r?.ok === false && r.error) show(r.error, null, "bad"); else if (msg) show(msg); router.refresh(); });
-
-  // Selected for grading: shown at once (the binder view drops it straight away), saved, then the page catches up.
-  const gradeTo = (it, on) => {
-    setGradeOverride((g) => ({ ...g, [it.id]: on }));
-    start(async () => {
-      const r = await setItemsGrading([it.id], on);
-      if (r?.ok === false) { setGradeOverride((g) => { const n = { ...g }; delete n[it.id]; return n; }); return show(r.error || "That didn't save. Please try again.", null, "bad"); }
-      show(on ? `${short(it.name)} selected for grading.` : `${short(it.name)} taken out of ${GRADING_BINDER.name}.`,
-        on && binder !== GRADING_BINDER.id ? { href: "/app/collection?tab=binders", label: "See binder" } : null);
-      router.refresh();
-    });
-  };
 
   function watch(it) {
     start(async () => {
@@ -252,8 +234,8 @@ export default function CollectionView({ items, binders, products, watched: watc
           {items.length === 0 ? (
             wishlist ? <>Your wishlist is empty. Tap ♡ on any card in a set, or on a card&apos;s page, to add it.</>
               : <>Nothing here yet. Use <b>Add cards</b> above, or <Link href="/app/collection/sets">browse a set</Link> and tap the cards you own.</>
-          ) : binder === GRADING_BINDER.id && !lines.some((it) => it.forGrading) ? (
-            <>No cards selected for grading yet. Tap <b>Select for grading</b> under any card, or on a card&apos;s page, and it shows up here.</>
+          ) : binder === GRADING_BINDER.id && !items.some((it) => it.forGrading) ? (
+            <>No cards selected for grading yet. Press and hold a card (or tap <b>☑ Select</b>), pick the ones to grade and tap <b>✓ For grading</b>, or tap the slab icon at the top of a card&apos;s page.</>
           ) : "No cards match these filters."}
         </div>
       ) : view === "grid" ? (
@@ -271,7 +253,6 @@ export default function CollectionView({ items, binders, products, watched: watc
                 <div className="tile-meta">{it.setName}{it.number ? ` · ${it.number.split("/")[0]}` : ""}</div>
                 <div className="tile-foot">
                   <span className="chip-mini">{itemLabel(it)}</span>
-                  {!wishlist && !selecting && canGrade(it) && <GradeToggle item={it} pending={pending} onToggle={gradeTo} icon />}
                 </div>
                 <div className={`tile-value ${isOwnValue(it) ? "own-value" : ""}`} title={isOwnValue(it) ? "You typed this value in; it isn't a market price" : undefined}>
                   {money(unitValue(it) !== null ? unitValue(it) * (wishlist ? 1 : it.quantity) : null)}
@@ -332,7 +313,6 @@ export default function CollectionView({ items, binders, products, watched: watc
                 )}
                 <div className="item-actions">
                   {wishlist && <button type="button" className="btn sm primary" disabled={pending} onClick={() => act(() => moveToCollection(it.id), `${short(it.name)} moved to your collection 🎉`)}>Got it</button>}
-                  {!wishlist && canGrade(it) && <GradeToggle item={it} pending={pending} onToggle={gradeTo} icon />}
                   <WatchButton item={it} watched={watched.has(it.productId)} onWatch={watch} pending={pending} />
                   {!wishlist && <button type="button" className="btn sm" data-tour="item-edit" onClick={() => { setErrors({}); setEditing(editing === it.id ? null : it.id); }}>{editing === it.id ? "Close" : "Edit"}</button>}
                   <button type="button" className="btn sm danger" disabled={pending} aria-label={`Remove ${it.name}`}

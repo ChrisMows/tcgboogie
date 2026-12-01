@@ -58,7 +58,7 @@ export default function BinderTab({ binders, items }) {
             <div key={t.id} className={`binder-tile ${t.loose ? "loose" : ""} ${t.builtIn ? "built-in" : ""}`}>
               <Link href={`/app/collection?binder=${t.id}`} className="binder-peek" aria-label={`Open ${t.name}`}>
                 {t.top.length ? t.top.map((it) => <CardThumb key={it.id} item={it} width={58} />)
-                  : <span className="small muted">{t.builtIn ? "Tap “Select for grading” on any card" : "No cards yet"}</span>}
+                  : <span className="small muted">{t.builtIn ? "Press and hold cards, then ✓ For grading" : "No cards yet"}</span>}
               </Link>
               {renaming === t.id ? (
                 <form className="binder-rename" onSubmit={(e) => {
