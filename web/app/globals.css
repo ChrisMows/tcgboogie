@@ -23,6 +23,13 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
+/* Phones never get zoomed in by the site. iPhone Safari zooms into any text box or dropdown under 16px when it's tapped,
+   and the zoom stays as you move between pages, so on touch screens every field is 16px. Nothing may run wider than the
+   screen either (that also makes phones zoom out or scroll sideways); clip keeps sticky headers working, unlike hidden. */
+html, body { overflow-x: clip; }
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; }
+}
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--font-body), system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
