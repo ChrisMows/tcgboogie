@@ -1967,6 +1967,7 @@ details.bill-cancel summary { cursor: pointer; color: var(--muted); font-size: 1
 .binder-tile.built-in { border-color: rgba(211, 255, 102, 0.35); background: linear-gradient(180deg, rgba(211, 255, 102, 0.06), transparent 60%), var(--panel-2); }
 .binder-badge { margin-left: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); vertical-align: 1px; }
 .grade-tag { color: var(--accent); font-weight: 600; }
+.grading-mark { flex: none; display: inline-flex; color: var(--accent); opacity: 0.9; }
 
 /* Graded copies show slabbed (components/CardThumb.js), in each grading company's style. Everything is sized from
    the slab's own width (cqw), so it works from tiny list rows to the pack-opening reveal. */

@@ -41,6 +41,15 @@ function DayChange({ it, quantity }) {
   );
 }
 
+/** A small lime slab on a tile marked "Selected for grading" (the card page's grading icon, components/GradingButton.js). */
+const GradingMark = () => (
+  <span className="grading-mark" title={`In your ${GRADING_BINDER.name} binder`} aria-label={`In your ${GRADING_BINDER.name} binder`} role="img">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5" y="2.5" width="14" height="19" rx="2" /><path d="M5 7.5h14" /><path d="m9 13.5 2 2 4-4" />
+    </svg>
+  </span>
+);
+
 function WatchButton({ item, watched, onWatch, pending }) {
   return watched ? (
     <Link href="/app/watches" className="btn sm" title="You have a price alert for this card">🔔 Alert set</Link>
@@ -253,6 +262,7 @@ export default function CollectionView({ items, binders, products, watched: watc
                 <div className="tile-meta">{it.setName}{it.number ? ` · ${it.number.split("/")[0]}` : ""}</div>
                 <div className="tile-foot">
                   <span className="chip-mini">{itemLabel(it)}</span>
+                  {!wishlist && it.forGrading && <GradingMark />}
                 </div>
                 <div className={`tile-value ${isOwnValue(it) ? "own-value" : ""}`} title={isOwnValue(it) ? "You typed this value in; it isn't a market price" : undefined}>
                   {money(unitValue(it) !== null ? unitValue(it) * (wishlist ? 1 : it.quantity) : null)}
