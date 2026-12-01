@@ -144,6 +144,9 @@ export const collectionItems = pgTable("collection_item", {
   unitValue: doublePrecision("unit_value"), // latest market value per copy
   valueUpdatedAt: timestamp("value_updated_at", { mode: "date" }),
   notes: text("notes"),
+  // Marked "Selected for grading" (owned cards): the member's built-in Selected for Grading binder is every line with
+  // this on, so it can never drift from the toggle (lib/collection.js GRADING_BINDER).
+  forGrading: boolean("for_grading").notNull().default(false),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 }, (t) => [index("collection_item_user_idx").on(t.userId)]);
 

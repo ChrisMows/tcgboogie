@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { appraisePhoto, appraiserReady } from "@/lib/appraise";
 import { catalogLive, getProduct, liveLookupCount } from "@/lib/catalog";
 import { importListingSale, searchWithRequests, submitRequest } from "@/lib/card-requests";
-import { marketValue, nmPrice, validateItem } from "@/lib/collection";
+import { canGrade, marketValue, nmPrice, validateItem } from "@/lib/collection";
 import { discordAdmins } from "@/lib/admin-alerts";
 import { logError } from "@/lib/log";
 import { useQuota } from "@/lib/quota";
@@ -273,6 +273,19 @@ export async function setItemsBinder(ids, { binderId = null, newName = "" } = {}
   for (const it of lines) await store.updateItem(user.id, it.id, { binderId: target });
   refreshMany(lines);
   return { ok: true, count: lines.length, binderId: target, name };
+}
+
+/**
+ * Mark owned cards "Selected for grading" (on) or take them off. The built-in Selected for Grading binder is every line
+ * with the mark, so it follows at once wherever the card was toggled from. Sealed product and wishlist lines are skipped.
+ */
+export async function setItemsGrading(ids, on) {
+  const user = await requireUser();
+  const want = Boolean(on);
+  const lines = (await ownLines(user.id, ids)).filter(canGrade);
+  for (const it of lines) if (Boolean(it.forGrading) !== want) await store.updateItem(user.id, it.id, { forGrading: want });
+  refreshMany(lines);
+  return { ok: true, count: lines.length, on: want };
 }
 
 /** Got them! Many wishlist lines -> collection (the single-card "Got it", without the pack reveal). */

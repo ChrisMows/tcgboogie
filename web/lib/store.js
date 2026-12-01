@@ -292,7 +292,7 @@ function demoCollection() {
     d.items = DEMO_ITEMS.map(({ binder, ...it }, i) => ({
       id: 1000 + i, userId: "demo", list: "owned", quantity: 1, condition: null, grader: null, grade: null, certNumber: null,
       purchasePrice: null, purchaseDate: null, customValue: null, unitValue: null, valueUpdatedAt: null, notes: null, image: null,
-      tcgplayerUrl: null, binderId: binder || null, createdAt: new Date(Date.now() - (DEMO_ITEMS.length - i) * 86400000 * 9), ...it,
+      tcgplayerUrl: null, binderId: binder || null, forGrading: false, createdAt: new Date(Date.now() - (DEMO_ITEMS.length - i) * 86400000 * 9), ...it,
     }));
     d.snapshots = [];
     d.collectionPrefs = { setDeals: true, sellHigh: false, sellHighPct: 25 };
@@ -312,7 +312,7 @@ export async function getItem(userId, id) {
 export async function createItem(userId, fields) {
   if (isDemo(userId)) {
     const d = demoCollection();
-    const row = { id: d.nextId++ + 5000, userId, createdAt: new Date(), unitValue: null, valueUpdatedAt: null, ...fields };
+    const row = { id: d.nextId++ + 5000, userId, createdAt: new Date(), unitValue: null, valueUpdatedAt: null, forGrading: false, ...fields };
     d.items.push(row);
     return row;
   }

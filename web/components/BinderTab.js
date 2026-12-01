@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
 import { useToast } from "@/components/Toast";
 import { addBinder, removeBinder, renameBinder } from "@/app/app/collection/actions";
-import { money, unitValue } from "@/lib/collection";
+import { GRADING_BINDER, money, unitValue } from "@/lib/collection";
 
 /**
  * Collection → Binders tab: every binder as a tile (a peek at its most valuable cards, how many cards, what they're
@@ -32,7 +32,9 @@ export default function BinderTab({ binders, items }) {
     top: [...list].sort((a, b) => (unitValue(b) ?? 0) - (unitValue(a) ?? 0)).slice(0, 4),
   });
   const loose = items.filter((it) => !it.binderId);
+  // Every member's built-in Selected for Grading binder comes first, always (even empty), and can't be renamed or removed.
   const tiles = [
+    { id: GRADING_BINDER.id, name: GRADING_BINDER.name, builtIn: true, ...summary(items.filter((it) => it.forGrading)) },
     ...binders.map((b) => ({ id: b.id, name: b.name, ...summary(items.filter((it) => it.binderId === b.id)) })),
     ...(loose.length ? [{ id: "none", name: "Not in a binder", loose: true, ...summary(loose) }] : []),
   ];
@@ -53,10 +55,10 @@ export default function BinderTab({ binders, items }) {
       ) : (
         <div className="binder-grid">
           {tiles.map((t) => (
-            <div key={t.id} className={`binder-tile ${t.loose ? "loose" : ""}`}>
+            <div key={t.id} className={`binder-tile ${t.loose ? "loose" : ""} ${t.builtIn ? "built-in" : ""}`}>
               <Link href={`/app/collection?binder=${t.id}`} className="binder-peek" aria-label={`Open ${t.name}`}>
                 {t.top.length ? t.top.map((it) => <CardThumb key={it.id} item={it} width={58} />)
-                  : <span className="small muted">No cards yet</span>}
+                  : <span className="small muted">{t.builtIn ? "Tap “Select for grading” on any card" : "No cards yet"}</span>}
               </Link>
               {renaming === t.id ? (
                 <form className="binder-rename" onSubmit={(e) => {
@@ -70,10 +72,10 @@ export default function BinderTab({ binders, items }) {
                   <button type="button" className="btn sm ghost" onClick={() => setRenaming(null)}>Cancel</button>
                 </form>
               ) : (
-                <Link href={`/app/collection?binder=${t.id}`} className="binder-name"><b>{t.name}</b></Link>
+                <Link href={`/app/collection?binder=${t.id}`} className="binder-name"><b>{t.name}</b>{t.builtIn && <span className="binder-badge">Built in</span>}</Link>
               )}
               <div className="small muted">{t.cards} {t.cards === 1 ? "card" : "cards"} · <span className="sensitive">{money(t.value)}</span></div>
-              {!t.loose && renaming !== t.id && (
+              {!t.loose && !t.builtIn && renaming !== t.id && (
                 <div className="binder-tools">
                   <button type="button" className="link-btn small" onClick={() => setRenaming(t.id)}>Rename</button>
                   <button type="button" className="link-btn small danger-link" disabled={pending}

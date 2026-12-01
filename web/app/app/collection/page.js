@@ -5,7 +5,7 @@ import CollectionHero from "@/components/CollectionHero";
 import CollectionView from "@/components/CollectionView";
 import FeatureIntro from "@/components/FeatureIntro";
 import { catalogLive } from "@/lib/catalog";
-import { chartSeries, marketChange, ownedCounts, unitValue } from "@/lib/collection";
+import { GRADING_BINDER, chartSeries, marketChange, ownedCounts, unitValue } from "@/lib/collection";
 import { loadCollection } from "@/lib/portfolio";
 import { quotaStatus } from "@/lib/quota";
 import { requireUser } from "@/lib/session";
@@ -26,7 +26,7 @@ export default async function CollectionPage({ searchParams }) {
   const list = tab === "wishlist" ? c.wishlist : c.owned;
   // Opened from a binder tile: the Collection tab starts filtered to that binder.
   const binderParam = String(sp?.binder || "");
-  const startBinder = binderParam === "none" || c.binders.some((b) => String(b.id) === binderParam) ? binderParam : "all";
+  const startBinder = binderParam === "none" || binderParam === GRADING_BINDER.id || c.binders.some((b) => String(b.id) === binderParam) ? binderParam : "all";
 
   // How the cards you own moved in price (cards added since don't count as gains): since the last saved day, this
   // week, and for each chart range.
@@ -108,7 +108,7 @@ export default async function CollectionPage({ searchParams }) {
       <div className="tabs-row" role="tablist">
         <Link href="/app/collection" role="tab" aria-selected={tab === "owned"} className={tab === "owned" ? "on" : ""}>Collection <span>{c.owned.length}</span></Link>
         <Link href="/app/collection?tab=wishlist" role="tab" aria-selected={tab === "wishlist"} className={tab === "wishlist" ? "on" : ""}>♡ Wishlist <span>{c.wishlist.length}</span></Link>
-        <Link href="/app/collection?tab=binders" data-tour="tab-binders" role="tab" aria-selected={tab === "binders"} className={tab === "binders" ? "on" : ""}>▤ Binders <span>{c.binders.length}</span></Link>
+        <Link href="/app/collection?tab=binders" data-tour="tab-binders" role="tab" aria-selected={tab === "binders"} className={tab === "binders" ? "on" : ""}>▤ Binders <span>{c.binders.length + 1}</span></Link>
       </div>
       {tab === "binders" ? <BinderTab binders={c.binders} items={c.owned} />
         : <CollectionView key={`${tab}-${startBinder}`} tab={tab} items={list} binders={c.binders} products={c.products} watched={watches.map((w) => w.productId)} isDemo={user.demo}

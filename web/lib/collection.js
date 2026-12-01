@@ -27,6 +27,14 @@ export function fitGrade(grader, grade) {
 }
 /** How a grade reads in a menu: "10 Gem Mint" for CGC, "10 Pristine" for BGS. */
 export const gradeOption = (grader, g) => (g === "10" && grader === "CGC" ? "10 Gem Mint" : g === "10" && grader === "BGS" ? "10 Pristine" : g);
+/**
+ * The built-in "Selected for Grading" binder every member has. It isn't a row in the binder table: it's every owned card
+ * marked for grading (collection_item.for_grading), so toggling a card anywhere adds or takes it out. It can't be renamed
+ * or removed. Its id is the Collection tab's binder filter value (?binder=grading).
+ */
+export const GRADING_BINDER = { id: "grading", name: "Selected for Grading" };
+/** Can this line be marked for grading? Owned cards, raw or slabbed (a slab can be sent to cross over); not sealed. */
+export const canGrade = (it) => it?.list === "owned" && it.kind !== "sealed";
 export const SORTS = { value: "Value (high to low)", gain: "Gain (best first)", change: "7-day change", name: "Name", added: "Recently added" };
 
 /**

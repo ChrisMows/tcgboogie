@@ -19,13 +19,13 @@ export async function GET() {
   const [items, binders] = await Promise.all([store.listItems(user.id), store.listBinders(user.id)]);
   const binderName = Object.fromEntries(binders.map((b) => [b.id, b.name]));
   const head = ["List", "Name", "Set", "Number", "Type", "Printing", "Condition or grade", "Cert number", "Quantity",
-    "Value each", "Total value", "Paid each", "Date bought", "Binder", "Notes", "TCGplayer ID"];
+    "Value each", "Total value", "Paid each", "Date bought", "Binder", "For grading", "Notes", "TCGplayer ID"];
   const rows = items.map((it) => {
     const v = unitValue(it);
     return [it.list === "wishlist" ? "Wishlist" : "Collection", it.name, it.setName, it.number, it.kind, it.printing,
       it.kind === "sealed" ? "" : itemLabel(it).split(" · ").pop(), it.certNumber, it.quantity,
       v, v !== null ? Math.round(v * it.quantity * 100) / 100 : null, it.purchasePrice, it.purchaseDate,
-      binderName[it.binderId], it.notes, it.productId];
+      binderName[it.binderId], it.forGrading ? "Yes" : "", it.notes, it.productId];
   });
   const csv = [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
   return new NextResponse(`﻿${csv}`, {
