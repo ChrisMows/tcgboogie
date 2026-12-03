@@ -14,6 +14,7 @@ import { linkPricedMemberCards } from "@/lib/member-links";
 import { checkStuckValues } from "@/lib/stuck-values";
 import { refreshSwu } from "@/lib/swu";
 import { lorcana } from "@/lib/lorcana";
+import { syncMeta } from "@/lib/meta";
 
 // Called on a schedule (Hostinger cron job) to check every price alert and send the ones that hit.
 // Safe to call from anywhere: it runs at most once every 20 minutes, so nobody can burn price-service credits by
@@ -85,6 +86,10 @@ async function handle(req) {
     }
     try { summary.gradingGaps = await refreshGradingGaps(); } catch (e) {
       await log("prices", "warn", `Grade & Flip refresh failed: ${e.message}`);
+    }
+    // Decks: new Standard tournaments and their lists from Limitless, card pictures from TCGdex (lib/meta.js).
+    try { summary.meta = await syncMeta(); } catch (e) {
+      await log("website", "warn", `Decks sync crashed: ${e.message}`);
     }
     // Release emails that stopped part-way (the day's email limit, a restart) carry on.
     try { summary.releaseEmails = await continueReleaseEmails(); } catch (e) {

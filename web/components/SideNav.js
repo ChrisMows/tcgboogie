@@ -14,6 +14,7 @@ const LINKS = [
   [PHOTO, "Card scanner", "📷", (p) => p.startsWith(PHOTO)],
   ["/app/collection", "Collection", "▦", inCollection],
   ["/app/deals", "Deals", "⚡", (p) => p.startsWith("/app/deals")],
+  ["/app/decks", "Decks", "🃏", (p) => p.startsWith("/app/decks")],
   ["/app/grade-and-flip", "Grade & Flip", "💎", (p) => p.startsWith("/app/grade-and-flip")],
   ["/app/watches", "Price alerts", "🔔", (p) => p.startsWith("/app/watches")],
   [SETS_PAGE, "Sets", "🗂", (p) => p.startsWith(SETS_PAGE)], // members' Sets (not in the top bar once signed in)
@@ -46,6 +47,8 @@ const PREMIUM = [
     lock: (a) => (a.plan === "free" ? "More with Premium" : null) },
   { href: "/app/grade-and-flip", label: "Grade & Flip", icon: "🏅", note: "Raw cards worth grading and selling",
     lock: (a) => (a.gradeFlip ? null : "🔒 Ultra") },
+  // Free for everyone (Admin → Features can change that); it lives here because the phone bar has no room for a tab.
+  { href: "/app/decks", label: "Decks", icon: "🃏", note: "Top tournament decks and what you own of them", lock: () => null },
 ];
 const inPremium = (p) => PREMIUM.some((f) => p.startsWith(f.href));
 

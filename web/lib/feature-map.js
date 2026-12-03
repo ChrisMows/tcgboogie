@@ -48,7 +48,10 @@ function vendors(on) {
     { key: "tcgcsv", name: "TCGCSV", what: "Star Wars: Unlimited and Disney Lorcana card and sealed prices (free daily copies of TCGplayer's prices; lib/tcgcsv.js, used by lib/swu.js and lib/lorcana.js)",
       price: "Free", limit: "About 115 requests a day: ~70 Star Wars, ~45 Lorcana (their limit: 10,000 a day, ~100 ms apart)", status: "live",
       note: "No contract: a one-person site copying TCGplayer's data. JustTCG Starter ($19/mo) is the licensed fallback (docs/star-wars-plan.md)" },
-    { key: "tcgdex", name: "TCGdex", what: "Pictures for cards TCGplayer has none for", price: "Free", limit: "—", status: "live" },
+    { key: "tcgdex", name: "TCGdex", what: "Pictures for cards TCGplayer has none for; card names, pictures and set names for tournament decklists (Decks). MIT licensed", price: "Free", limit: "No published limit (we cache everything)", status: "live" },
+    { key: "limitless", name: "Limitless TCG API", what: "Decks: Standard online tournaments, standings, deck archetypes and 60-card lists (play.limitlesstcg.com/api; lib/meta.js)",
+      price: "Free", limit: "50 requests per 5 minutes without a key (the sync uses about 10 per run)", status: "live",
+      note: "No published terms for commercial use: ask Limitless for an API key and written OK before promoting Decks. Official Regionals/Worlds lists (RK9) are not used: RK9's terms forbid it" },
     { key: "play", name: "Google Play", what: "The Android app (android-app/, the site in a Trusted Web Activity; new site features need no app update)", price: "$25 once", limit: "—", status: "off", note: "Being set up: closed test (12 testers, 14 days) before it goes public" },
     { key: "epn", name: "eBay Partner Network", what: "Commission on eBay links (earns money)", price: "Pays you", limit: "—", status: "live" },
   ];
@@ -136,6 +139,10 @@ function features(free, premium, sms) {
     { area: "Collection", name: "Selected for Grading", link: "/app/collection?binder=grading", grows: "use", vendors: [],
       what: "Members mark owned cards (raw or slabbed, not sealed) for grading in select mode on Collection (press and hold, then ✓ For grading, several at once) or with the slab icon beside the wishlist, alert and signature icons on the card's page (components/GradingButton.js: marks every copy you own that can be graded). Every member's built-in Selected for Grading binder (Binders tab; its own page /app/collection/binders/grading, like every binder's /app/collection/binders/[id]) is exactly the cards marked: a flag on the line (collection_item.for_grading), not a binder row, so it can't drift and can't be renamed or removed (lib/collection.js GRADING_BINDER; setItemsGrading in app/app/collection/actions.js). Its page adds \"If they grade\" (components/GradingBinderValues.js, lib/grading.js BINDER_GRADES): value today against every card at a 9 and at each of the grader's 10s (CGC Gem Mint and Pristine, BGS 9.5, Pristine 10 and Black Label), PSA by default with a CGC/BGS/SGC/TAG picker, plus the grading cost at the cheapest level. From saved graded prices: no price lookups.",
       free: "✓", premium: "✓" },
+
+    { area: "Collection", name: "Decks", link: "/app/decks", grows: "shared", vendors: ["limitless", "tcgdex", "vps"],
+      what: "The Standard meta over the last 14 days and how much of each top deck the member owns. The price-alert cron runs lib/meta.js syncMeta: every 3 hours it lists finished Standard events with 32+ players (12+ hours old) from Limitless; each run reads up to 6 events' standings (every player's archetype and record, plus the 60-card list for winning or even records) and up to 4 TCGdex sets (card names, pictures and set names by official set code). Kept 45 days (meta_tournament, meta_deck, meta_card). Deck pages show the featured list (the best placing for the event's size), core cards (how many winning lists play each card, usual copies) and top-8 finishes; members' owned cards are matched by name for Trainers and Energy and by name, set and number for Pokémon (other versions listed separately). No price lookups.",
+      free: yes(free.decks), premium: yes(premium.decks) },
 
     { area: "Cards", name: "Card pages", link: "/app/collection", grows: "card", vendors: ["ppt", "ebay", "epn"],
       what: "Prices by condition, graded sales and value history for any card. New lookups: 400 a day per member, 2,000 a day site-wide, saved prices when under 1,000 credits are left.", free: "✓", premium: "✓" },

@@ -1,0 +1,365 @@
+import "server-only";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db";
+import { log } from "@/lib/log";
+
+// Decks: the Standard tournament meta and how much of each top deck a member already owns.
+//
+// Sources (evaluated Dec 2026):
+//   - Limitless TCG's public API (play.limitlesstcg.com/api): online tournaments with standings, each player's deck
+//     archetype and full 60-card list. No key needed; the limit is 50 requests per 5 minutes, and this sync stays far
+//     under it (at most ~10 requests a run, runs 20+ minutes apart). Official Regionals/Worlds lists (RK9) are NOT used:
+//     RK9's terms forbid automated collection and commercial use.
+//   - TCGdex (api.tcgdex.net, MIT licensed): card names, pictures and set names for the set codes in those lists.
+//     (pokemontcg.io was the other option; it's deprecated and stops working March 1, 2027.)
+// Everything is copied into our own tables (lib/db/schema.js meta_*) by the scheduled job (app/api/cron/price-alerts),
+// so pages never wait on either service.
+
+const LIMITLESS = "https://play.limitlesstcg.com/api";
+const TCGDEX = "https://api.tcgdex.net/v2/en";
+const UA = "TCGBoogie/1.0 (+https://tcgboogie.com)";
+export const META_DAYS = 14; // the window the Decks pages show
+const KEEP_DAYS = 45; // rows older than this are pruned
+const MIN_PLAYERS = 32; // smaller events are mostly noise
+const SETTLE_HOURS = 12; // an online event is over well within this; its standings are final
+const LIST_EVERY_MS = 3 * 3600000; // look for new tournaments at most every 3 hours
+const STANDINGS_PER_RUN = 6;
+const SETS_PER_RUN = 4;
+const SERIES = ["sv", "me"]; // the eras Standard is played from (TCGdex series ids)
+const STATE_KEY = "meta_sync";
+
+const get = async (url) => {
+  const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(15000), cache: "no-store" });
+  if (!r.ok) throw new Error(`${new URL(url).host} answered ${r.status}`);
+  return r.json();
+};
+
+async function readState() {
+  const [row] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, STATE_KEY)).limit(1).catch(() => []);
+  return row?.value || {};
+}
+async function writeState(value) {
+  await db.insert(schema.appSettings).values({ key: STATE_KEY, value })
+    .onConflictDoUpdate({ target: schema.appSettings.key, set: { value, updatedAt: new Date() } });
+}
+
+/** Finished Standard events of 32+ players we don't have yet, newest first, from Limitless's tournament list. */
+async function findTournaments() {
+  const since = Date.now() - (META_DAYS + 7) * 86400000;
+  const settled = Date.now() - SETTLE_HOURS * 3600000;
+  let added = 0;
+  for (let page = 1; page <= 6; page++) {
+    const list = await get(`${LIMITLESS}/tournaments?game=PTCG&format=STANDARD&limit=50&page=${page}`);
+    if (!Array.isArray(list) || !list.length) break;
+    const fresh = list.filter((t) => t.players >= MIN_PLAYERS && new Date(t.date).getTime() < settled && new Date(t.date).getTime() > since);
+    if (fresh.length) {
+      const rows = await db.insert(schema.metaTournaments)
+        .values(fresh.map((t) => ({ id: String(t.id), name: String(t.name || "Tournament").slice(0, 200), date: new Date(t.date), players: Number(t.players), format: "STANDARD" })))
+        .onConflictDoNothing().returning({ id: schema.metaTournaments.id });
+      added += rows.length;
+    }
+    if (new Date(list[list.length - 1].date).getTime() < since) break; // past the window
+  }
+  return added;
+}
+
+const winningOrEven = (r) => (r?.wins || 0) >= (r?.losses || 0);
+const cleanList = (d) => {
+  if (!d || typeof d !== "object") return null;
+  const part = (xs) => (Array.isArray(xs) ? xs : []).map((c) => ({ count: Number(c.count) || 0, set: String(c.set || ""), number: String(c.number || ""), name: String(c.name || "") })).filter((c) => c.count && c.name);
+  const out = { pokemon: part(d.pokemon), trainer: part(d.trainer), energy: part(d.energy) };
+  return out.pokemon.length + out.trainer.length + out.energy.length ? out : null;
+};
+
+/** Read a waiting tournament's standings and save every player's deck. */
+async function readStandings(t) {
+  let standings;
+  try { standings = await get(`${LIMITLESS}/tournaments/${encodeURIComponent(t.id)}/standings`); } catch (e) {
+    await db.update(schema.metaTournaments).set({ status: "failed", fetchedAt: new Date() }).where(eq(schema.metaTournaments.id, t.id));
+    throw e;
+  }
+  const rows = (Array.isArray(standings) ? standings : []).map((s) => ({
+    tournamentId: t.id, date: t.date, players: t.players, placing: Number.isFinite(Number(s.placing)) ? Number(s.placing) : null,
+    wins: Number(s.record?.wins) || 0, losses: Number(s.record?.losses) || 0, ties: Number(s.record?.ties) || 0,
+    archetype: String(s.deck?.id || "other").slice(0, 80), archetypeName: String(s.deck?.name || "Other").slice(0, 120),
+    decklist: winningOrEven(s.record) ? cleanList(s.decklist) : null,
+  }));
+  for (let i = 0; i < rows.length; i += 200) await db.insert(schema.metaDecks).values(rows.slice(i, i + 200));
+  await db.update(schema.metaTournaments).set({ status: "done", decks: rows.length, fetchedAt: new Date() }).where(eq(schema.metaTournaments.id, t.id));
+  return rows.length;
+}
+
+/** Card names, pictures and set names from TCGdex, a few sets per run until every Standard-era set is in. */
+async function fillSets(state) {
+  const done = new Set(state.sets || []);
+  if (!state.seriesAt || Date.now() - state.seriesAt > 86400000) {
+    const ids = [];
+    for (const s of SERIES) {
+      const serie = await get(`${TCGDEX}/series/${s}`);
+      for (const set of serie.sets || []) ids.push(set.id);
+    }
+    state.setIds = ids;
+    state.seriesAt = Date.now();
+  }
+  const todo = (state.setIds || []).filter((id) => !done.has(id)).slice(0, SETS_PER_RUN);
+  for (const id of todo) {
+    const set = await get(`${TCGDEX}/sets/${encodeURIComponent(id)}`);
+    const code = set.abbreviation?.official;
+    if (code && Array.isArray(set.cards) && set.cards.length) {
+      const rows = set.cards.map((c) => ({ setCode: code, number: String(c.localId).replace(/^0+(?=\w)/, ""), name: String(c.name || ""), setName: set.name || null, image: c.image || null }));
+      for (let i = 0; i < rows.length; i += 300) {
+        await db.insert(schema.metaCards).values(rows.slice(i, i + 300))
+          .onConflictDoUpdate({ target: [schema.metaCards.setCode, schema.metaCards.number], set: { name: sql`excluded.name`, setName: sql`excluded.set_name`, image: sql`excluded.image` } });
+      }
+    }
+    done.add(id);
+  }
+  state.sets = [...done];
+  return todo.length;
+}
+
+/**
+ * The scheduled sync (every price-alert run, 20+ minutes apart): new tournaments every 3 hours, a few waiting
+ * standings each run, a few TCGdex sets until all are in, and rows past 45 days pruned. Never throws for one
+ * service being down: the summary says what happened.
+ */
+export async function syncMeta() {
+  if (!db) return { skipped: "no database" };
+  const state = await readState();
+  const out = {};
+  try {
+    if (!state.listAt || Date.now() - state.listAt > LIST_EVERY_MS) {
+      out.found = await findTournaments();
+      state.listAt = Date.now();
+    }
+  } catch (e) { out.listError = e.message; }
+  try {
+    const waiting = await db.select().from(schema.metaTournaments).where(eq(schema.metaTournaments.status, "pending"))
+      .orderBy(desc(schema.metaTournaments.players)).limit(STANDINGS_PER_RUN);
+    out.read = 0; out.decks = 0;
+    for (const t of waiting) { out.decks += await readStandings(t); out.read++; }
+  } catch (e) { out.standingsError = e.message; }
+  try { out.sets = await fillSets(state); } catch (e) { out.setsError = e.message; }
+  try {
+    if (!state.prunedAt || Date.now() - state.prunedAt > 86400000) {
+      const old = new Date(Date.now() - KEEP_DAYS * 86400000);
+      await db.delete(schema.metaTournaments).where(lt(schema.metaTournaments.date, old)); // decks go with them (cascade)
+      state.prunedAt = Date.now();
+    }
+  } catch (e) { out.pruneError = e.message; }
+  state.lastRun = { at: new Date().toISOString(), ...out };
+  await writeState(state).catch(() => {});
+  const errors = [out.listError, out.standingsError, out.setsError, out.pruneError].filter(Boolean);
+  if (errors.length) await log("website", "warn", `Decks sync: ${errors.join("; ")}`, out);
+  return out;
+}
+
+// ---------- Reading the meta (pages) ----------
+
+// Demo mode (local preview, no database): one real tournament saved in lib/data/meta-demo.json (128 players, Dec 2026),
+// plus a few owned cards, so the pages can be checked without the live data.
+const demoMode = () => !db && process.env.DEMO_MODE === "1";
+let demoCache;
+async function demo() {
+  if (!demoCache) {
+    const { default: d } = await import("@/lib/data/meta-demo.json");
+    demoCache = { ...d, entries: d.entries.map((e) => ({ ...e, tournamentId: d.tournament.id, event: d.tournament.name, date: new Date(d.tournament.date), players: d.tournament.players })) };
+  }
+  return demoCache;
+}
+const DEMO_OWNED = [
+  { name: "Boss's Orders - 114/132", setName: "ME: Mega Evolution", number: "114/132", quantity: 3 },
+  { name: "Ultra Ball", setName: "SV: Scarlet & Violet", number: "196/198", quantity: 4 },
+  { name: "Nest Ball", setName: "SV: Scarlet & Violet", number: "181/198", quantity: 2 },
+  { name: "Mega Kangaskhan ex - 104/132", setName: "ME: Mega Evolution", number: "104/132", quantity: 2 },
+  { name: "Dragapult ex - 130/167", setName: "SV06: Twilight Masquerade", number: "130/167", quantity: 1 },
+  { name: "Psychic Energy", setName: "SVE: Scarlet & Violet Energies", number: "005", quantity: 10 },
+];
+/** Archetype stats from entries in memory (demo mode), the same shape metaArchetypes gives. */
+function aggregate(entries) {
+  const by = new Map();
+  for (const e of entries) {
+    const a = by.get(e.archetype) || { archetype: e.archetype, name: e.archetypeName, decks: 0, wins: 0, losses: 0, ties: 0, top8: 0, wonEvents: 0, ev: new Set() };
+    a.decks++; a.wins += e.wins; a.losses += e.losses; a.ties += e.ties; a.top8 += e.placing <= 8 ? 1 : 0; a.wonEvents += e.placing === 1 ? 1 : 0; a.ev.add(e.tournamentId);
+    by.set(e.archetype, a);
+  }
+  const total = entries.length || 1;
+  return [...by.values()].map(({ ev, ...a }) => ({ ...a, events: ev.size, share: a.decks / total, winRate: winRate(a.wins, a.losses, a.ties) })).sort((x, y) => y.decks - x.decks);
+}
+const bestFirst = (a, b) => a.placing / a.players - b.placing / b.players || b.players - a.players;
+
+const since = (days) => new Date(Date.now() - days * 86400000);
+const winRate = (w, l, t) => (w + l + t ? w / (w + l + t) : null);
+
+/** When the data was last updated and how much there is, for the page footer. */
+export async function metaStatus(days = META_DAYS) {
+  if (demoMode()) { const d = await demo(); return { events: 1, players: d.entries.length, latest: d.tournament.date }; }
+  if (!db) return null;
+  try {
+    const [row] = await db.select({ events: sql`count(*)::int`, players: sql`coalesce(sum(${schema.metaTournaments.decks}), 0)::int`, latest: sql`max(${schema.metaTournaments.fetchedAt})` })
+      .from(schema.metaTournaments).where(and(eq(schema.metaTournaments.status, "done"), gte(schema.metaTournaments.date, since(days))));
+    return row;
+  } catch { return null; }
+}
+
+/** Every archetype played in the window: share of all decks, win rate, top-8 finishes, events. Most played first. */
+export async function metaArchetypes(days = META_DAYS) {
+  if (demoMode()) return aggregate((await demo()).entries);
+  if (!db) return [];
+  const d = schema.metaDecks;
+  try {
+    const rows = await db.select({
+      archetype: d.archetype, name: sql`max(${d.archetypeName})`, decks: sql`count(*)::int`,
+      wins: sql`sum(${d.wins})::int`, losses: sql`sum(${d.losses})::int`, ties: sql`sum(${d.ties})::int`,
+      top8: sql`count(*) filter (where ${d.placing} <= 8)::int`, wonEvents: sql`count(*) filter (where ${d.placing} = 1)::int`,
+      events: sql`count(distinct ${d.tournamentId})::int`,
+    }).from(d).where(gte(d.date, since(days))).groupBy(d.archetype).orderBy(desc(sql`count(*)`));
+    const total = rows.reduce((s, r) => s + r.decks, 0) || 1;
+    return rows.map((r) => ({ ...r, share: r.decks / total, winRate: winRate(r.wins, r.losses, r.ties) }));
+  } catch { return []; }
+}
+
+/** The best result for each archetype (placing for the event's size), with its list: the list to build. */
+export async function featuredLists(archetypes, days = META_DAYS) {
+  if (demoMode()) {
+    const out = new Map();
+    for (const e of [...(await demo()).entries].filter((x) => x.decklist && x.placing).sort(bestFirst)) if (archetypes.includes(e.archetype) && !out.has(e.archetype)) out.set(e.archetype, e);
+    return out;
+  }
+  if (!db || !archetypes.length) return new Map();
+  const d = schema.metaDecks, t = schema.metaTournaments;
+  try {
+    const rows = await db.selectDistinctOn([d.archetype], {
+      archetype: d.archetype, decklist: d.decklist, placing: d.placing, players: d.players, wins: d.wins, losses: d.losses, ties: d.ties,
+      date: d.date, event: t.name, tournamentId: d.tournamentId,
+    }).from(d).innerJoin(t, eq(t.id, d.tournamentId))
+      .where(and(inArray(d.archetype, archetypes), gte(d.date, since(days)), isNotNull(d.decklist), isNotNull(d.placing)))
+      .orderBy(d.archetype, asc(sql`${d.placing}::float / greatest(${d.players}, 1)`), desc(d.players));
+    return new Map(rows.map((r) => [r.archetype, r]));
+  } catch { return new Map(); }
+}
+
+const LIST_PARTS = [["pokemon", "Pokémon"], ["trainer", "Trainer"], ["energy", "Energy"]];
+export { LIST_PARTS };
+
+/**
+ * One archetype: its stats, featured list, core cards (how many winning lists play each card and how many copies)
+ * and its best recent finishes.
+ */
+export async function archetypeDetail(archetype, days = META_DAYS) {
+  if (demoMode()) {
+    const all = await metaArchetypes(days);
+    const stats = all.find((a) => a.archetype === archetype);
+    if (!stats) return null;
+    const mine = (await demo()).entries.filter((e) => e.archetype === archetype);
+    const withList = mine.filter((e) => e.decklist);
+    return { stats, rank: all.indexOf(stats) + 1, total: all.length, featured: (await featuredLists([archetype])).get(archetype) || null,
+      core: coreCards(withList.map((e) => e.decklist)), lists: withList.length, finishes: mine.filter((e) => e.placing <= 8).sort(bestFirst).slice(0, 12) };
+  }
+  if (!db) return null;
+  const d = schema.metaDecks, t = schema.metaTournaments;
+  const all = await metaArchetypes(days);
+  const stats = all.find((a) => a.archetype === archetype);
+  if (!stats) return null;
+  const rank = all.indexOf(stats) + 1;
+  const featured = (await featuredLists([archetype], days)).get(archetype) || null;
+  const lists = await db.select({ decklist: d.decklist }).from(d)
+    .where(and(eq(d.archetype, archetype), gte(d.date, since(days)), isNotNull(d.decklist))).orderBy(desc(d.date)).limit(300);
+  const core = coreCards(lists.map((l) => l.decklist));
+  const finishes = await db.select({ placing: d.placing, players: d.players, wins: d.wins, losses: d.losses, ties: d.ties, date: d.date, event: t.name, tournamentId: d.tournamentId })
+    .from(d).innerJoin(t, eq(t.id, d.tournamentId))
+    .where(and(eq(d.archetype, archetype), gte(d.date, since(days)), sql`${d.placing} <= 8`)).orderBy(asc(d.placing), desc(d.players)).limit(12);
+  return { stats, rank, total: all.length, featured, core, lists: lists.length, finishes };
+}
+
+/** How often each card shows up across a set of lists, and how many copies are usual. Cards grouped by name. */
+export function coreCards(decklists) {
+  const n = decklists.length;
+  const by = new Map();
+  for (const list of decklists) {
+    for (const [part] of LIST_PARTS) {
+      const seen = new Map();
+      for (const c of list?.[part] || []) {
+        const k = `${part}|${c.name.toLowerCase()}`;
+        seen.set(k, { part, card: c, count: (seen.get(k)?.count || 0) + c.count });
+      }
+      for (const [k, s] of seen) {
+        const e = by.get(k) || { part, name: s.card.name, lists: 0, copies: [], versions: new Map() };
+        e.lists++; e.copies.push(s.count);
+        const v = `${s.card.set}|${s.card.number}`; e.versions.set(v, (e.versions.get(v) || 0) + 1);
+        by.set(k, e);
+      }
+    }
+  }
+  return [...by.values()].map((e) => {
+    const sorted = e.copies.sort((a, b) => a - b);
+    const [set, number] = [...e.versions.entries()].sort((a, b) => b[1] - a[1])[0][0].split("|");
+    return { part: e.part, name: e.name, set, number, inclusion: n ? e.lists / n : 0, usual: sorted[Math.floor(sorted.length / 2)] };
+  }).sort((a, b) => b.inclusion - a.inclusion || b.usual - a.usual);
+}
+
+/** Pictures and set names for the cards in lists: Map "SET|number" -> { name, setName, image }. */
+export async function cardInfo(cards) {
+  if (demoMode()) return new Map((await demo()).cards.map((r) => [`${r.setCode}|${r.number}`, r]));
+  if (!db || !cards.length) return new Map();
+  const keys = [...new Set(cards.map((c) => `${c.set}|${String(c.number).replace(/^0+(?=\w)/, "")}`))];
+  try {
+    const rows = await db.select().from(schema.metaCards)
+      .where(sql`(${schema.metaCards.setCode} || '|' || ${schema.metaCards.number}) in (${sql.join(keys.map((k) => sql`${k}`), sql`, `)})`);
+    return new Map(rows.map((r) => [`${r.setCode}|${r.number}`, r]));
+  } catch { return new Map(); }
+}
+export const infoKey = (c) => `${c.set}|${String(c.number).replace(/^0+(?=\w)/, "")}`;
+
+// ---------- A member's collection against a list ----------
+
+// Collection names come from TCGplayer ("Iono's Bellibolt ex - 279/217", "Mew ex - 205/165 (151 Metal Card)", set
+// "ME: Ascended Heroes"); tournament lists say "Iono's Bellibolt ex", set code + "279".
+export const normName = (s) => String(s || "").replace(/\s+-\s+.*$/, "").replace(/\s*\([^)]*\)\s*/g, " ").replace(/[’`]/g, "'")
+  .replace(/\s+/g, " ").trim().toLowerCase();
+const normSet = (s) => String(s || "").replace(/^[^:]{1,12}:\s*/, "").trim().toLowerCase();
+const normNum = (s) => String(s || "").split("/")[0].replace(/^0+(?=\w)/, "").toLowerCase();
+
+/** The member's owned cards (raw and graded), for matching against lists. */
+export async function ownedCards(userId) {
+  if (demoMode()) return DEMO_OWNED;
+  if (!db || !userId) return [];
+  const c = schema.collectionItems;
+  try {
+    return await db.select({ name: c.name, setName: c.setName, number: c.number, quantity: c.quantity }).from(c)
+      .where(and(eq(c.userId, userId), eq(c.list, "owned"), eq(c.productType, "card")));
+  } catch { return []; }
+}
+
+/**
+ * How much of a 60-card list the member owns. Trainers and Energy: any copy with the same name plays the same.
+ * Pokémon: the same card (name, set and number) counts; other versions with the same name are listed separately,
+ * since their attacks can differ. Returns { have, total, cards: [{ ...card, part, have, other }] }.
+ */
+export function matchList(decklist, owned, info = new Map()) {
+  const byName = new Map();
+  for (const o of owned) {
+    const k = normName(o.name);
+    if (!byName.has(k)) byName.set(k, []);
+    byName.get(k).push(o);
+  }
+  let have = 0, total = 0;
+  const cards = [];
+  for (const [part] of LIST_PARTS) {
+    for (const c of decklist?.[part] || []) {
+      const mine = byName.get(normName(c.name)) || [];
+      const qty = (xs) => xs.reduce((s, o) => s + (o.quantity || 1), 0);
+      let exact, other = 0;
+      if (part === "pokemon") {
+        const setName = normSet(info.get(infoKey(c))?.setName);
+        const same = mine.filter((o) => normNum(o.number) === normNum(c.number) && (!setName || normSet(o.setName) === setName));
+        exact = qty(same);
+        other = qty(mine) - exact;
+      } else exact = qty(mine);
+      const got = Math.min(c.count, exact);
+      have += got; total += c.count;
+      cards.push({ ...c, part, have: got, other: part === "pokemon" ? Math.min(c.count - got, other) : 0 });
+    }
+  }
+  return { have, total, cards };
+}

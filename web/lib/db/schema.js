@@ -526,3 +526,43 @@ export const gradingGap = pgTable("grading_gap", {
   firstSeen: timestamp("first_seen", { mode: "date" }), // when this card joined the table (null: before this was tracked)
   trail: jsonb("trail"), // its recent real price changes, oldest first, for "New to your list" (lib/grading.js gapTrail)
 }, (t) => [primaryKey({ columns: [t.productId, t.language] }), index("grading_gap_source_at").on(t.sourceAt)]);
+
+// ---------- Decks: the tournament meta (lib/meta.js) ----------
+// Public tournament data only, no member data: finished Standard events from Limitless TCG's online tournaments
+// (play.limitlesstcg.com API) and the decks played in them. Kept 45 days; older rows are pruned by the sync.
+export const metaTournaments = pgTable("meta_tournament", {
+  id: text("id").primaryKey(), // Limitless tournament id
+  name: text("name").notNull(),
+  date: timestamp("date", { mode: "date" }).notNull(),
+  players: integer("players").notNull(),
+  format: text("format").notNull(), // STANDARD
+  status: text("status").notNull().default("pending"), // pending (standings not read yet) / done / failed
+  decks: integer("decks"), // entries saved
+  fetchedAt: timestamp("fetched_at", { mode: "date" }),
+}, (t) => [index("meta_tournament_date_idx").on(t.date)]);
+
+// One player's deck in one tournament. The 60-card list is kept for players with a winning or even record (that's
+// what the typical lists are built from); every entry counts toward play share and win rates.
+export const metaDecks = pgTable("meta_deck", {
+  id: serial("id").primaryKey(),
+  tournamentId: text("tournament_id").notNull().references(() => metaTournaments.id, { onDelete: "cascade" }),
+  date: timestamp("date", { mode: "date" }).notNull(), // the tournament's date, copied for quick filtering
+  players: integer("players").notNull(), // the tournament's size, copied
+  placing: integer("placing"),
+  wins: integer("wins").notNull().default(0),
+  losses: integer("losses").notNull().default(0),
+  ties: integer("ties").notNull().default(0),
+  archetype: text("archetype").notNull(), // Limitless deck id, e.g. "dragapult-ex"; "other" when it has none
+  archetypeName: text("archetype_name").notNull(),
+  decklist: jsonb("decklist"), // { pokemon: [{ count, set, number, name }], trainer: [...], energy: [...] }
+}, (t) => [index("meta_deck_date_idx").on(t.date), index("meta_deck_archetype_idx").on(t.archetype)]);
+
+// Card pictures and set names for the set codes in tournament lists ("MEG" 104 -> Mega Kangaskhan ex, Mega Evolution),
+// from TCGdex (free, MIT licensed). Filled one set at a time as new set codes show up in lists.
+export const metaCards = pgTable("meta_card", {
+  setCode: text("set_code").notNull(), // the official abbreviation tournament lists use (MEG, PRE, SSP...)
+  number: text("number").notNull(), // without leading zeros
+  name: text("name").notNull(),
+  setName: text("set_name"),
+  image: text("image"), // TCGdex picture base URL (add /low.webp or /high.webp)
+}, (t) => [primaryKey({ columns: [t.setCode, t.number] })]);

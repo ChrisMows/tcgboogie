@@ -40,6 +40,7 @@ export const PLANS = {
     // bot eBay calls every day (per card, not shared like the deal scan), so it's kept to paying members.
     ebayListingAlerts: false,
     reportSales: true, // "Report a sale we're missing" on card pages
+    decks: true, // Decks: the tournament meta and how much of each top deck you own (lib/meta.js)
   },
   premium: {
     key: "premium",
@@ -78,6 +79,7 @@ export const PLANS = {
     cardRequests: true,
     ebayListingAlerts: true,
     reportSales: true,
+    decks: true,
   },
 };
 
@@ -167,6 +169,8 @@ export const FEATURES = [
   { key: "cardRequests", group: "Collection", label: "Request a card or sealed product", help: "Members add cards our catalog doesn't have.",
     get: (p) => p.cardRequests, set: (p, on) => ({ cardRequests: on }) },
   { key: "reportSales", group: "Collection", label: "Report a sale we're missing", get: (p) => p.reportSales, set: (p, on) => ({ reportSales: on }) },
+  { key: "decks", group: "Collection", label: "Decks (tournament meta and deck building)", help: "Top Standard decks from online tournaments, and how much of each one members already own.",
+    get: (p) => p.decks, set: (p, on) => ({ decks: on }) },
 ];
 
 /** Who gets each feature by default (no admin choice): { key: { free, premium } }. */
