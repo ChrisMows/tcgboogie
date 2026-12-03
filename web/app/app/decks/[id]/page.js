@@ -1,7 +1,8 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { LIST_PARTS, META_DAYS, archetypeDetail, cardInfo, infoKey, matchList, metaArchetypes, metaStatus, ownedCards } from "@/lib/meta";
+import { costToFinish } from "@/lib/deck-check";
+import { LIST_PARTS, META_DAYS, archetypeDetail, cardInfo, infoKey, listPrices, matchList, metaArchetypes, metaMatchups, metaStatus, ownedCards } from "@/lib/meta";
 import { requireUser } from "@/lib/session";
 import { DecksCredit, DecksOff, pctText } from "../parts";
 
@@ -14,6 +15,7 @@ export async function generateMetadata({ params }) {
 const day = (d) => new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const record = (r) => `${r.wins}-${r.losses}${r.ties ? `-${r.ties}` : ""}`;
 const ordinal = (n) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
+const usd = (v) => `$${Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const eventLink = (id) => `https://play.limitlesstcg.com/tournament/${encodeURIComponent(id)}/standings`;
 
 /** One deck: how it's doing, the list to build, which of its cards you own, its core cards and best finishes. */
@@ -22,13 +24,17 @@ export default async function DeckPage({ params }) {
   const archetype = decodeURIComponent(id);
   const user = await requireUser(`/app/decks/${id}`);
   if (!user.plan.decks) return <DecksOff />;
-  const [detail, owned, status] = await Promise.all([archetypeDetail(archetype), ownedCards(user.id), metaStatus()]);
+  const [detail, owned, status, matchups] = await Promise.all([archetypeDetail(archetype), ownedCards(user.id), metaStatus(), metaMatchups(archetype)]);
   if (!detail) notFound();
   const { stats, rank, featured, core, lists, finishes } = detail;
   const list = featured?.decklist;
   const info = await cardInfo([...(list ? LIST_PARTS.flatMap(([p]) => list[p] || []) : []), ...core.slice(0, 40)]);
   const match = list ? matchList(list, owned, info) : null;
   const missing = match ? match.cards.filter((c) => c.have < c.count) : [];
+  const prices = list ? await listPrices(LIST_PARTS.flatMap(([p]) => list[p] || [])) : null;
+  const cost = match && prices ? costToFinish(match, prices) : null;
+  const priceOf = (c) => cost?.cards.find((x) => x.name === c.name && x.set === c.set && x.number === c.number)?.each ?? null;
+  const shownMatchups = matchups.filter((m) => m.games >= 4).slice(0, 12);
 
   return (
     <>
@@ -59,7 +65,7 @@ export default async function DeckPage({ params }) {
             <div className={`deck-own big${match.have === match.total ? " full" : ""}`}>
               <b>You own {match.have} of {match.total}</b>
               <span className="deck-own-bar"><span style={{ width: `${(match.have / match.total) * 100}%` }} /></span>
-              {missing.length > 0 && <span className="muted">{match.total - match.have} cards to go</span>}
+              {missing.length > 0 && <span className="muted">{match.total - match.have} cards to go{cost && cost.total > 0 ? <> · about <b className="deck-cost">{usd(cost.total)}</b> to finish{cost.unpriced ? ` (+${cost.unpriced} unpriced)` : ""}</> : ""}</span>}
             </div>
           </div>
           {LIST_PARTS.map(([part, label]) => {
@@ -82,6 +88,7 @@ export default async function DeckPage({ params }) {
                             {state === "have" ? "✓ You have them"
                               : c.have > 0 || c.other > 0 ? `You have ${c.have}${c.other ? ` + ${c.other} other version${c.other > 1 ? "s" : ""}` : ""}`
                               : "Need " + c.count}
+                            {state !== "have" && priceOf(c) !== null ? ` · ${usd(priceOf(c))} each` : ""}
                           </span>
                         </span>
                       </li>
@@ -92,6 +99,23 @@ export default async function DeckPage({ params }) {
             );
           })}
           <p className="muted deck-note">Trainers and Energy count any copy with the same name. Pokémon count the same card (set and number); other versions with the same name are shown separately, since their attacks can differ.</p>
+        </section>
+      )}
+
+      {shownMatchups.length > 0 && (
+        <section className="panel">
+          <h2 className="deck-h2">Matchups</h2>
+          <p className="muted">How {stats.name} did against the decks it played most, game by game in tournament rounds (mirror matches left out).</p>
+          <ul className="deck-matchups">
+            {shownMatchups.map((m) => (
+              <li key={m.opponent}>
+                <Link href={`/app/decks/${encodeURIComponent(m.opponent)}`}>{m.name}</Link>
+                <span className={`deck-mu-bar ${m.winRate >= 0.55 ? "good" : m.winRate <= 0.45 ? "bad" : ""}`}><span style={{ width: pctText(m.winRate, 0) }} /></span>
+                <b>{pctText(m.winRate, 0)}</b>
+                <span className="muted">{m.wins}-{m.losses}{m.ties ? `-${m.ties}` : ""}</span>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

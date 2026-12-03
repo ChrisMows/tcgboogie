@@ -19,6 +19,7 @@ export const LIMITS = {
   cardPage: { max: 300, windowMs: 60 * 60 * 1000 }, // card pages opened
   pushTest: { max: 10, windowMs: 60 * 60 * 1000 }, // "Send a test" push alerts
   setLoad: { max: 40, windowMs: 60 * 60 * 1000 }, // whole-set card lists (the expensive one)
+  deckCheck: { max: 60, windowMs: 60 * 60 * 1000 }, // Decks: "Check a deck" (database reads only, no paid lookups)
   smsCode: { max: 5, windowMs: 24 * 60 * 60 * 1000, persist: true }, // "text me a code" requests
   ebayList: { max: 30, windowMs: 60 * 60 * 1000 }, // eBay listings created
   billing: { max: 20, windowMs: 60 * 60 * 1000 }, // opening Stripe checkout / billing pages

@@ -3103,3 +3103,38 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
   .deck-stats .stat span { font-size: 12px; line-height: 1.3; }
   .deck-stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+/* Decks, phase 2: matchups and Check a deck */
+.deck-matchups, .deck-odds { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.deck-matchups li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) 44px 64px; align-items: center; gap: 10px; font-size: 14px; }
+.deck-matchups li a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-mu-bar, .deck-odds-bar { display: block; height: 8px; border-radius: 8px; background: var(--panel-3); overflow: hidden; }
+.deck-mu-bar span, .deck-odds-bar span { display: block; height: 100%; background: var(--muted); border-radius: 8px; }
+.deck-mu-bar.good span { background: var(--good); }
+.deck-mu-bar.bad span { background: var(--bad); }
+.deck-odds-bar span { background: var(--accent); }
+.deck-odds li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) 44px; align-items: center; gap: 10px; font-size: 14px; }
+.deck-odds li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-h3 { font-size: 15px; margin: 18px 0 2px; }
+.deck-prized { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; }
+.deck-cost { color: var(--text); }
+.deck-check-form label { display: block; margin-bottom: 8px; }
+.deck-check-form textarea { width: 100%; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; resize: vertical; }
+.deck-check-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+.deck-check-error { color: var(--bad); font-size: 14px; }
+.deck-verdict.ok { border-color: rgba(63, 185, 80, 0.45); }
+.deck-verdict.ok .deck-h2 { color: var(--good); }
+.deck-verdict.bad { border-color: rgba(248, 81, 73, 0.45); }
+.deck-verdict.bad .deck-h2 { color: var(--bad); }
+.deck-verdict p { margin: 0; }
+.deck-problems { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.deck-problems li.bad { color: var(--bad); }
+.deck-problems li.warn { color: var(--warn); }
+.deck-closest { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.deck-compare { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 20px; margin-top: 8px; }
+.deck-compare h3 { font-size: 14px; margin: 12px 0 6px; }
+.deck-compare ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+@media (max-width: 600px) {
+  .deck-matchups li { grid-template-columns: minmax(0, 1fr) 70px 40px; }
+  .deck-matchups li > span.muted { display: none; }
+  .page-head .btn { width: 100%; text-align: center; }
+}

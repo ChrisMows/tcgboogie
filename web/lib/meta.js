@@ -10,13 +10,20 @@ import { log } from "@/lib/log";
 //     archetype and full 60-card list. No key needed; the limit is 50 requests per 5 minutes, and this sync stays far
 //     under it (at most ~10 requests a run, runs 20+ minutes apart). Official Regionals/Worlds lists (RK9) are NOT used:
 //     RK9's terms forbid automated collection and commercial use.
-//   - TCGdex (api.tcgdex.net, MIT licensed): card names, pictures and set names for the set codes in those lists.
-//     (pokemontcg.io was the other option; it's deprecated and stops working March 1, 2027.)
+//   - TCGdex (api.tcgdex.net, MIT licensed): card names, pictures and set names for the set codes in those lists, and
+//     the rules facts deck checks need (stage, regulation mark, Standard legality, ACE SPEC), read a set at a time
+//     through its GraphQL card search. (pokemontcg.io was the other option; it's deprecated and stops working March 1, 2027.)
+//   - TCGCSV (tcgcsv.com): free daily copies of TCGplayer's prices, the same source as Star Wars and Lorcana
+//     (lib/tcgcsv.js), so no price-service credits. Its set abbreviations are the tournament lists' set codes.
+//   - Limitless round results (pairings): who beat whom, for the matchup tables (one more request per tournament).
 // Everything is copied into our own tables (lib/db/schema.js meta_*) by the scheduled job (app/api/cron/price-alerts),
 // so pages never wait on either service.
 
 const LIMITLESS = "https://play.limitlesstcg.com/api";
 const TCGDEX = "https://api.tcgdex.net/v2/en";
+const TCGDEX_GQL = "https://api.tcgdex.net/v2/graphql";
+const TCGCSV = "https://tcgcsv.com/tcgplayer/3"; // category 3: Pokémon
+const TCGCSV_UA = process.env.TCGCSV_USER_AGENT || "card-collection-sync/1.0";
 const UA = "TCGBoogie/1.0 (+https://tcgboogie.com)";
 export const META_DAYS = 14; // the window the Decks pages show
 const KEEP_DAYS = 45; // rows older than this are pruned
@@ -25,6 +32,10 @@ const SETTLE_HOURS = 12; // an online event is over well within this; its standi
 const LIST_EVERY_MS = 3 * 3600000; // look for new tournaments at most every 3 hours
 const STANDINGS_PER_RUN = 6;
 const SETS_PER_RUN = 4;
+const MATCHUPS_PER_RUN = 3; // tournaments read before matchups existed: standings + rounds again (2 requests each)
+const RULES_SETS_PER_RUN = 4;
+const PRICE_SETS_PER_RUN = 4; // TCGCSV: 2 requests a set, prices refreshed once a day
+const PRICE_EVERY_MS = 20 * 3600000;
 const SERIES = ["sv", "me"]; // the eras Standard is played from (TCGdex series ids)
 const STATE_KEY = "meta_sync";
 
@@ -71,6 +82,47 @@ const cleanList = (d) => {
   return out.pokemon.length + out.trainer.length + out.energy.length ? out : null;
 };
 
+/**
+ * Each deck's games against each other deck in one tournament, from its rounds: both sides of every game are counted
+ * (Dragapult beat Gardevoir is a win row for one and a loss row for the other). Byes and mirror matches are skipped.
+ */
+async function saveMatchups(t, standings) {
+  const pairings = await get(`${LIMITLESS}/tournaments/${encodeURIComponent(t.id)}/pairings`);
+  const deckOf = new Map((Array.isArray(standings) ? standings : []).map((s) => [s.player, String(s.deck?.id || "other").slice(0, 80)]));
+  const tally = new Map();
+  const add = (a, b, k) => {
+    const key = `${a}|${b}`;
+    const r = tally.get(key) || { archetype: a, opponent: b, wins: 0, losses: 0, ties: 0 };
+    r[k]++; tally.set(key, r);
+  };
+  for (const p of Array.isArray(pairings) ? pairings : []) {
+    if (!p.player1 || !p.player2) continue; // a bye
+    const a = deckOf.get(p.player1), b = deckOf.get(p.player2);
+    if (!a || !b || a === b || a === "other" || b === "other") continue;
+    if (p.winner === p.player1) { add(a, b, "wins"); add(b, a, "losses"); }
+    else if (p.winner === p.player2) { add(b, a, "wins"); add(a, b, "losses"); }
+    else if (p.winner === -1) { add(a, b, "ties"); add(b, a, "ties"); }
+  }
+  const rows = [...tally.values()].map((r) => ({ ...r, tournamentId: t.id, date: t.date }));
+  for (let i = 0; i < rows.length; i += 300) await db.insert(schema.metaMatchups).values(rows.slice(i, i + 300)).onConflictDoNothing();
+  await db.update(schema.metaTournaments).set({ matchupsAt: new Date() }).where(eq(schema.metaTournaments.id, t.id));
+  return rows.length;
+}
+
+/** Tournaments read before matchups were collected: their standings (to know each player's deck) and rounds. */
+async function backfillMatchups() {
+  const T = schema.metaTournaments;
+  const todo = await db.select().from(T).where(and(eq(T.status, "done"), sql`${T.matchupsAt} is null`, gte(T.date, since(META_DAYS))))
+    .orderBy(desc(T.players)).limit(MATCHUPS_PER_RUN);
+  let n = 0;
+  for (const t of todo) {
+    const standings = await get(`${LIMITLESS}/tournaments/${encodeURIComponent(t.id)}/standings`);
+    await saveMatchups(t, standings);
+    n++;
+  }
+  return n;
+}
+
 /** Read a waiting tournament's standings and save every player's deck. */
 async function readStandings(t) {
   let standings;
@@ -86,6 +138,8 @@ async function readStandings(t) {
   }));
   for (let i = 0; i < rows.length; i += 200) await db.insert(schema.metaDecks).values(rows.slice(i, i + 200));
   await db.update(schema.metaTournaments).set({ status: "done", decks: rows.length, fetchedAt: new Date() }).where(eq(schema.metaTournaments.id, t.id));
+  // Rounds right away while we have the standings; if that fails, the backfill picks it up on a later run.
+  try { await saveMatchups(t, standings); } catch { /* backfillMatchups retries */ }
   return rows.length;
 }
 
@@ -105,6 +159,7 @@ async function fillSets(state) {
   for (const id of todo) {
     const set = await get(`${TCGDEX}/sets/${encodeURIComponent(id)}`);
     const code = set.abbreviation?.official;
+    if (code) (state.codes ||= {})[id] = code;
     if (code && Array.isArray(set.cards) && set.cards.length) {
       const rows = set.cards.map((c) => ({ setCode: code, number: String(c.localId).replace(/^0+(?=\w)/, ""), name: String(c.name || ""), setName: set.name || null, image: c.image || null }));
       for (let i = 0; i < rows.length; i += 300) {
@@ -115,6 +170,97 @@ async function fillSets(state) {
     done.add(id);
   }
   state.sets = [...done];
+  return todo.length;
+}
+
+const num = (s) => String(s || "").split("/")[0].replace(/^0+(?=\w)/, "");
+
+/**
+ * Rules facts for every card of a few sets per run (TCGdex's GraphQL card search, 100 cards a page): category, stage,
+ * trainer type, regulation mark, Standard legality and ACE SPEC. Sets are read again weekly, since legality changes
+ * at rotation.
+ */
+async function fillRules(state) {
+  const done = state.rulesSets || {};
+  const week = 7 * 86400000;
+  const todo = (state.setIds || []).filter((id) => !done[id] || Date.now() - done[id] > week).slice(0, RULES_SETS_PER_RUN);
+  for (const id of todo) {
+    let code = state.codes?.[id];
+    if (!code) {
+      code = (await get(`${TCGDEX}/sets/${encodeURIComponent(id)}`)).abbreviation?.official;
+      if (code) (state.codes ||= {})[id] = code;
+    }
+    if (code) {
+      const cards = [];
+      for (let page = 1; page <= 5; page++) {
+        const r = await fetch(TCGDEX_GQL, {
+          method: "POST", headers: { "User-Agent": UA, "Content-Type": "application/json" }, signal: AbortSignal.timeout(20000), cache: "no-store",
+          body: JSON.stringify({ query: `{ cards(filters: {id: "${id}-"}, pagination: {page: ${page}, count: 100}) { id localId category stage trainerType regulationMark rarity legal { standard } } }` }),
+        });
+        if (!r.ok) throw new Error(`TCGdex search answered ${r.status}`);
+        const j = await r.json();
+        const got = (j.data?.cards || []).filter((c) => String(c.id).startsWith(`${id}-`));
+        cards.push(...got);
+        if ((j.data?.cards || []).length < 100) break;
+      }
+      for (const c of cards) {
+        await db.update(schema.metaCards).set({
+          category: c.category || null, stage: c.stage || null, trainerType: c.trainerType || null, regulationMark: c.regulationMark || null,
+          legalStandard: typeof c.legal?.standard === "boolean" ? c.legal.standard : null, aceSpec: /ace\s*spec/i.test(c.rarity || ""),
+        }).where(and(eq(schema.metaCards.setCode, code), eq(schema.metaCards.number, num(c.localId))));
+      }
+    }
+    done[id] = Date.now();
+  }
+  state.rulesSets = done;
+  return todo.length;
+}
+
+/**
+ * Prices for list cards from TCGCSV (TCGplayer's market price, cheapest printing), a few sets a run, each set once a
+ * day. TCGCSV's rules: a custom User-Agent, a pause between requests, server side only.
+ */
+async function fillPrices(state) {
+  const csv = async (path) => {
+    await new Promise((w) => setTimeout(w, 150));
+    const r = await fetch(`${TCGCSV}${path}`, { headers: { "User-Agent": TCGCSV_UA }, signal: AbortSignal.timeout(20000), cache: "no-store" });
+    if (!r.ok) throw new Error(`TCGCSV ${path} answered ${r.status}`);
+    return (await r.json()).results || [];
+  };
+  if (!state.groupsAt || Date.now() - state.groupsAt > 86400000) {
+    state.groups = Object.fromEntries((await csv("/groups")).filter((g) => g.abbreviation).map((g) => [String(g.abbreviation).toUpperCase(), g.groupId]));
+    state.groupsAt = Date.now();
+  }
+  const codes = (await db.selectDistinct({ code: schema.metaCards.setCode }).from(schema.metaCards)).map((r) => r.code);
+  const priced = state.priced || {};
+  const todo = codes.filter((c) => state.groups?.[c] && (!priced[c] || Date.now() - priced[c] > PRICE_EVERY_MS)).slice(0, PRICE_SETS_PER_RUN);
+  for (const code of todo) {
+    const g = state.groups[code];
+    const [products, prices] = [await csv(`/${g}/products`), await csv(`/${g}/prices`)];
+    const best = new Map();
+    for (const p of prices) {
+      const v = p.marketPrice ?? p.lowPrice;
+      if (Number.isFinite(v) && v > 0 && (!best.has(p.productId) || v < best.get(p.productId))) best.set(p.productId, v);
+    }
+    const rows = [];
+    for (const p of products) {
+      const n = (p.extendedData || []).find((e) => e.name === "Number")?.value;
+      if (!n || !best.has(p.productId)) continue;
+      rows.push({ number: num(n), price: Math.round(best.get(p.productId) * 100) / 100, id: p.productId });
+    }
+    // Cheapest product per number (a set can list a card twice, e.g. a stamped version).
+    const byNum = new Map();
+    for (const r of rows) if (!byNum.has(r.number) || r.price < byNum.get(r.number).price) byNum.set(r.number, r);
+    const list = [...byNum.values()];
+    for (let i = 0; i < list.length; i += 200) {
+      const chunk = list.slice(i, i + 200);
+      await db.execute(sql`update meta_card m set price = v.price::float8, tcgplayer_id = v.id::int, price_at = now()
+        from (values ${sql.join(chunk.map((r) => sql`(${r.number}, ${r.price}, ${r.id})`), sql`, `)}) as v(number, price, id)
+        where m.set_code = ${code} and m.number = v.number`);
+    }
+    priced[code] = Date.now();
+  }
+  state.priced = priced;
   return todo.length;
 }
 
@@ -139,7 +285,10 @@ export async function syncMeta() {
     out.read = 0; out.decks = 0;
     for (const t of waiting) { out.decks += await readStandings(t); out.read++; }
   } catch (e) { out.standingsError = e.message; }
+  try { out.matchups = await backfillMatchups(); } catch (e) { out.matchupsError = e.message; }
   try { out.sets = await fillSets(state); } catch (e) { out.setsError = e.message; }
+  try { out.rules = await fillRules(state); } catch (e) { out.rulesError = e.message; }
+  try { out.prices = await fillPrices(state); } catch (e) { out.pricesError = e.message; }
   try {
     if (!state.prunedAt || Date.now() - state.prunedAt > 86400000) {
       const old = new Date(Date.now() - KEEP_DAYS * 86400000);
@@ -149,7 +298,7 @@ export async function syncMeta() {
   } catch (e) { out.pruneError = e.message; }
   state.lastRun = { at: new Date().toISOString(), ...out };
   await writeState(state).catch(() => {});
-  const errors = [out.listError, out.standingsError, out.setsError, out.pruneError].filter(Boolean);
+  const errors = [out.listError, out.standingsError, out.matchupsError, out.setsError, out.rulesError, out.pricesError, out.pruneError].filter(Boolean);
   if (errors.length) await log("website", "warn", `Decks sync: ${errors.join("; ")}`, out);
   return out;
 }
@@ -310,6 +459,56 @@ export async function cardInfo(cards) {
   } catch { return new Map(); }
 }
 export const infoKey = (c) => `${c.set}|${String(c.number).replace(/^0+(?=\w)/, "")}`;
+
+/**
+ * How an archetype does against each other deck (games over the window, from tournament rounds), most played
+ * opponents first: [{ opponent, name, wins, losses, ties, games, winRate }]. Mirror matches aren't counted.
+ */
+export async function metaMatchups(archetype, days = META_DAYS) {
+  let rows;
+  if (demoMode()) rows = (await demo()).matchups.filter((m) => m.archetype === archetype);
+  else {
+    if (!db) return [];
+    const m = schema.metaMatchups;
+    try {
+      rows = await db.select({ opponent: m.opponent, wins: sql`sum(${m.wins})::int`, losses: sql`sum(${m.losses})::int`, ties: sql`sum(${m.ties})::int` })
+        .from(m).where(and(eq(m.archetype, archetype), gte(m.date, since(days)))).groupBy(m.opponent);
+    } catch { return []; }
+  }
+  const names = new Map((await metaArchetypes(days)).map((a) => [a.archetype, a.name]));
+  return rows.map((r) => {
+    const games = r.wins + r.losses + r.ties;
+    return { ...r, name: names.get(r.opponent) || r.opponent, games, winRate: winRate(r.wins, r.losses, r.ties) };
+  }).sort((a, b) => b.games - a.games);
+}
+
+/**
+ * Prices for a list's cards: { exact: Map "SET|n" -> price, byName: Map lowercased name -> { price, set, number } }.
+ * byName is the cheapest print of each Trainer and Energy with that name, since any print plays the same.
+ */
+export async function listPrices(cards) {
+  const exact = new Map(), byName = new Map();
+  const info = await cardInfo(cards);
+  for (const [k, r] of info) if (r.price !== null && r.price !== undefined) exact.set(k, r.price);
+  const names = [...new Set(cards.map((c) => c.name.toLowerCase()))];
+  if (demoMode()) {
+    for (const r of (await demo()).cards) {
+      const k = r.name.toLowerCase();
+      if (!names.includes(k) || r.category === "Pokemon" || r.price == null) continue;
+      if (!byName.has(k) || r.price < byName.get(k).price) byName.set(k, { price: r.price, set: r.setCode, number: r.number });
+    }
+    return { exact, byName };
+  }
+  if (!db || !names.length) return { exact, byName };
+  try {
+    const c = schema.metaCards;
+    const rows = await db.selectDistinctOn([sql`lower(${c.name})`], { name: sql`lower(${c.name})`, price: c.price, set: c.setCode, number: c.number }).from(c)
+      .where(and(sql`lower(${c.name}) in (${sql.join(names.map((n) => sql`${n}`), sql`, `)})`, isNotNull(c.price), sql`coalesce(${c.category}, '') <> 'Pokemon'`))
+      .orderBy(sql`lower(${c.name})`, asc(c.price));
+    for (const r of rows) byName.set(r.name, { price: r.price, set: r.set, number: r.number });
+  } catch { /* no prices yet */ }
+  return { exact, byName };
+}
 
 // ---------- A member's collection against a list ----------
 

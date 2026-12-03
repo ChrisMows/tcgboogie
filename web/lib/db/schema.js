@@ -539,6 +539,7 @@ export const metaTournaments = pgTable("meta_tournament", {
   status: text("status").notNull().default("pending"), // pending (standings not read yet) / done / failed
   decks: integer("decks"), // entries saved
   fetchedAt: timestamp("fetched_at", { mode: "date" }),
+  matchupsAt: timestamp("matchups_at", { mode: "date" }), // when its rounds were read into meta_matchup (null: not yet)
 }, (t) => [index("meta_tournament_date_idx").on(t.date)]);
 
 // One player's deck in one tournament. The 60-card list is kept for players with a winning or even record (that's
@@ -565,4 +566,27 @@ export const metaCards = pgTable("meta_card", {
   name: text("name").notNull(),
   setName: text("set_name"),
   image: text("image"), // TCGdex picture base URL (add /low.webp or /high.webp)
-}, (t) => [primaryKey({ columns: [t.setCode, t.number] })]);
+  // Rules facts for deck checks, from TCGdex (null until its set's rules are read).
+  category: text("category"), // Pokemon / Trainer / Energy
+  stage: text("stage"), // Basic / Stage1 / Stage2 (Pokémon)
+  trainerType: text("trainer_type"), // Item / Supporter / Stadium / Tool
+  regulationMark: text("regulation_mark"),
+  legalStandard: boolean("legal_standard"),
+  aceSpec: boolean("ace_spec"),
+  // Price of the cheapest printing (TCGplayer market price, from TCGCSV's free daily copy; matched by set code + number).
+  price: doublePrecision("price"),
+  tcgplayerId: integer("tcgplayer_id"),
+  priceAt: timestamp("price_at", { mode: "date" }),
+}, (t) => [primaryKey({ columns: [t.setCode, t.number] }), index("meta_card_name_idx").on(t.name)]);
+
+// How each deck did against each other deck, per tournament, from its rounds (both sides of every game are a row).
+// Mirror matches are left out. Summed over the window for the matchup tables on deck pages.
+export const metaMatchups = pgTable("meta_matchup", {
+  tournamentId: text("tournament_id").notNull().references(() => metaTournaments.id, { onDelete: "cascade" }),
+  date: timestamp("date", { mode: "date" }).notNull(),
+  archetype: text("archetype").notNull(),
+  opponent: text("opponent").notNull(),
+  wins: integer("wins").notNull().default(0),
+  losses: integer("losses").notNull().default(0),
+  ties: integer("ties").notNull().default(0),
+}, (t) => [primaryKey({ columns: [t.tournamentId, t.archetype, t.opponent] }), index("meta_matchup_date_idx").on(t.date)]);
