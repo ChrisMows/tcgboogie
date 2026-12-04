@@ -36,7 +36,7 @@ export default async function SharedPulls({ params }) {
       <header className="pulls-pub-head">
         <span className="pulls-pub-kicker">{o.who}&apos;s pulls</span>
         <h1>{o.title}</h1>
-        <p className="pulls-pub-meta">📅 {o.date} · {o.kind}</p>
+        <p className="pulls-pub-meta">📅 {o.date}{o.kind ? ` · ${o.kind}` : ""}</p>
         {o.cards.length > 0 && (
           <div className="pulls-pub-stats">
             <span><b>{o.count}</b>{o.count === 1 ? "card" : "cards"}</span>

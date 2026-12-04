@@ -13,10 +13,6 @@ import { cardMoney, money, nmPrice } from "@/lib/collection";
 
 // Pulls (app/app/pulls): the opening form, the card search that adds pulls, the pulled cards and the share switch.
 
-const KINDS = [
-  ["upc", "Ultra-Premium Collection"], ["etb", "Elite Trainer Box"], ["booster_box", "Booster box"], ["booster_bundle", "Booster bundle"],
-  ["packs", "Booster packs"], ["tin", "Tin"], ["collection", "Collection box"], ["blister", "Blister"], ["other", "Other"],
-];
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -50,16 +46,22 @@ function useCatalogSearch(q) {
   return { results, error, searching };
 }
 
-/** The opening's details: what was opened, the kind of product, the date and notes; a sealed product from the catalog is optional. */
+/**
+ * The opening's details. "What did you open?" is one field: search the catalog's sealed products and pick one (its
+ * name becomes the opening's name, and the kind of product is worked out from it), or type a name for something the
+ * catalog doesn't have. Then the date and notes.
+ */
 export function OpeningForm({ opening = null, onDone }) {
   const [state, act, pending] = useActionState(opening ? updateOpeningAction : createOpeningAction, null);
-  const [sealed, setSealed] = useState(opening?.sealedProductId ? { id: opening.sealedProductId, name: opening.sealedName, image: opening.sealedImage } : null);
-  const [title, setTitle] = useState(opening?.title || "");
-  const [finding, setFinding] = useState(false);
+  const [sealed, setSealed] = useState(opening?.sealedProductId ? { id: opening.sealedProductId, name: opening.sealedName || opening.title, image: opening.sealedImage } : null);
+  // Typed in by hand (not in the catalog): the opening's own name.
+  const [typed, setTyped] = useState(opening && !opening.sealedProductId ? opening.title : null);
   const [q, setQ] = useState("");
-  const { results, error, searching } = useCatalogSearch(finding ? q : "");
+  const { results, error, searching } = useCatalogSearch(sealed || typed !== null ? "" : q);
   const sealedResults = (results || []).filter((p) => p.type === "sealed");
+  const title = sealed ? sealed.name : typed || "";
   useEffect(() => { if (state?.ok) onDone?.(); }, [state, onDone]);
+  const reset = () => { setSealed(null); setTyped(null); setQ(""); };
 
   return (
     <form action={act} className="pull-form">
@@ -67,58 +69,56 @@ export function OpeningForm({ opening = null, onDone }) {
       <input type="hidden" name="sealedProductId" value={sealed?.id || ""} />
       <input type="hidden" name="sealedName" value={sealed?.name || ""} />
       <input type="hidden" name="sealedImage" value={sealed?.image || ""} />
-      <label className="pull-field">
-        <span>What did you open?</span>
-        <input type="text" name="title" required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="30th Celebrations UPC" autoFocus={!opening} />
-      </label>
-      <div className="pull-form-row">
-        <label className="pull-field">
-          <span>Kind of product</span>
-          <select name="productKind" defaultValue={opening?.productKind || "upc"}>
-            {KINDS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-          </select>
-        </label>
-        <label className="pull-field">
-          <span>Opened on</span>
-          <input type="date" name="openedOn" required defaultValue={opening?.openedOn || today()} max={today()} />
-        </label>
-      </div>
+      {typed === null && <input type="hidden" name="title" value={title.slice(0, 120)} />}
 
       <div className="pull-field">
-        <span>Sealed product <span className="muted">(optional)</span></span>
+        <span>What did you open?</span>
         {sealed ? (
           <div className="pull-sealed">
-            <CardThumb item={{ image: sealed.image, name: sealed.name, type: "sealed" }} width={44} />
+            <span className="pull-sealed-pic"><CardThumb item={{ image: sealed.image, name: sealed.name, type: "sealed" }} width={64} /></span>
             <b>{sealed.name}</b>
-            <button type="button" className="btn ghost sm" onClick={() => setSealed(null)}>Change</button>
+            <button type="button" className="btn ghost sm" onClick={reset}>Change</button>
           </div>
-        ) : finding ? (
+        ) : typed !== null ? (
+          <div className="pull-typed">
+            <input type="text" name="title" required maxLength={120} value={typed} onChange={(e) => setTyped(e.target.value)}
+              placeholder="3 booster packs of Surging Sparks" aria-label="What did you open?" autoFocus={!opening} />
+            <button type="button" className="link-btn small" onClick={reset}>Search the catalog instead</button>
+          </div>
+        ) : (
           <div className="pull-sealed-find">
             <div className="search-box">
               <span aria-hidden="true">⌕</span>
-              <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sealed products, like “Celebrations UPC”" aria-label="Search sealed products" autoFocus />
+              <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sealed products, like “Celebrations UPC”"
+                aria-label="Search sealed products" autoFocus={!opening} />
               {searching && <span className="small muted">Searching…</span>}
-              <button type="button" className="btn ghost sm" onClick={() => { setFinding(false); setQ(""); }}>Cancel</button>
+              {q && <button type="button" className="search-clear" onClick={() => setQ("")} aria-label="Clear search">✕</button>}
             </div>
             {error && <p className="hint">{error}</p>}
-            {results && !searching && !error && !sealedResults.length && <p className="hint">No sealed products match. Try “Elite Trainer Box” or the set name.</p>}
+            {results && !searching && !error && !sealedResults.length && <p className="hint">No sealed products match. Try the set name, or “Elite Trainer Box”.</p>}
             {sealedResults.length > 0 && (
               <ul className="pull-sealed-list">
                 {sealedResults.slice(0, 8).map((p) => (
                   <li key={p.id}>
-                    <button type="button" onClick={() => { setSealed({ id: p.id, name: p.name, image: p.image }); if (!title.trim()) setTitle(p.name.slice(0, 80)); setFinding(false); setQ(""); }}>
-                      <CardThumb item={p} width={44} />
+                    <button type="button" onClick={() => { setSealed({ id: p.id, name: p.name, image: p.image }); setQ(""); }}>
+                      <span className="pull-sealed-pic"><CardThumb item={p} width={56} /></span>
                       <span><b>{p.name}</b><span className="small muted">{p.setName}{priceOf(p) ? ` · ${money(priceOf(p))}` : ""}</span></span>
                     </button>
                   </li>
                 ))}
               </ul>
             )}
+            <button type="button" className="link-btn small pull-type-own" onClick={() => setTyped(q.trim().slice(0, 120))}>
+              Not in the catalog, or opened loose packs? Type it in
+            </button>
           </div>
-        ) : (
-          <button type="button" className="btn sm" onClick={() => setFinding(true)}>Pick it from the catalog</button>
         )}
       </div>
+
+      <label className="pull-field pull-date">
+        <span>Opened on</span>
+        <input type="date" name="openedOn" required defaultValue={opening?.openedOn || today()} max={today()} />
+      </label>
 
       <label className="pull-field">
         <span>Notes <span className="muted">(optional)</span></span>
@@ -126,7 +126,7 @@ export function OpeningForm({ opening = null, onDone }) {
       </label>
       {state?.error && <p className="notice bad">{state.error}</p>}
       <div className="pull-form-acts">
-        <button className="btn primary" disabled={pending}>{pending ? "Saving…" : opening ? "Save changes" : "Next: add your pulls"}</button>
+        <button className="btn primary" disabled={pending || !title.trim()}>{pending ? "Saving…" : opening ? "Save changes" : "Next: add your pulls"}</button>
         {onDone && <button type="button" className="btn ghost" onClick={onDone}>Cancel</button>}
       </div>
     </form>

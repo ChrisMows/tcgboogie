@@ -45,10 +45,10 @@ export default async function OpeningPage({ params, searchParams }) {
       <p className="crumbs"><Link href="/app/pulls">Pulls</Link> / {opening.title}</p>
       <OpeningDetails opening={{ ...details, openedOn: String(opening.openedOn).slice(0, 10) }}>
         <div className="pull-head">
-          {opening.sealedImage && <CardThumb item={{ image: opening.sealedImage, type: "sealed", name: opening.title }} width={64} className="pull-head-sealed" />}
+          {opening.sealedImage && <span className="pull-sealed-pic pull-head-pic"><CardThumb item={{ image: opening.sealedImage, type: "sealed", name: opening.title }} width={88} /></span>}
           <div>
             <h1>{opening.title}</h1>
-            <p className="muted">{day(opening.openedOn)} · {kindLabel(opening.productKind)}{opening.sealedName && opening.sealedName !== opening.title ? ` · ${opening.sealedName}` : ""}</p>
+            <p className="muted">{[day(opening.openedOn), kindLabel(opening.productKind)].filter(Boolean).join(" · ")}{opening.sealedName && opening.sealedName !== opening.title ? ` · ${opening.sealedName}` : ""}</p>
             {opening.notes && <p className="pull-notes">{opening.notes}</p>}
           </div>
         </div>

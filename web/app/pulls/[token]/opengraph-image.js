@@ -11,7 +11,12 @@ export const contentType = "image/png";
 export const alt = "Cards pulled, on TCG Boogie";
 
 const LIME = "#d3ff66";
-const read = (rel) => fs.readFile(path.join(process.cwd(), rel)).catch(() => fs.readFile(path.join(process.cwd(), "web", rel)));
+// Fixed paths (not a variable), so the build only bundles these two files. The server may run from the repo root
+// (web/...) or from web itself.
+const readBold = () => fs.readFile(path.join(process.cwd(), "lib/fonts/space-grotesk-latin-700-normal.woff"))
+  .catch(() => fs.readFile(path.join(process.cwd(), "web/lib/fonts/space-grotesk-latin-700-normal.woff")));
+const readMedium = () => fs.readFile(path.join(process.cwd(), "lib/fonts/space-grotesk-latin-500-normal.woff"))
+  .catch(() => fs.readFile(path.join(process.cwd(), "web/lib/fonts/space-grotesk-latin-500-normal.woff")));
 
 async function picture(url) {
   if (!url) return null;
@@ -27,7 +32,7 @@ async function picture(url) {
 export default async function Image({ params }) {
   const { token } = await params;
   const [o, bold, medium] = await Promise.all([
-    loadShared(token), read("lib/fonts/space-grotesk-latin-700-normal.woff"), read("lib/fonts/space-grotesk-latin-500-normal.woff"),
+    loadShared(token), readBold(), readMedium(),
   ]);
   const fonts = [{ name: "SG", data: bold, weight: 700 }, { name: "SG", data: medium, weight: 500 }];
   if (!o) {

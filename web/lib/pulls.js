@@ -20,7 +20,8 @@ export const KINDS = [
   ["blister", "Blister"],
   ["other", "Other"],
 ];
-export const kindLabel = (k) => KINDS.find(([v]) => v === k)?.[1] || "Other";
+// "Other" isn't shown: the opening's own name says what it was.
+export const kindLabel = (k) => (k && k !== "other" ? KINDS.find(([v]) => v === k)?.[1] || null : null);
 
 const s = schema.pullSessions;
 const c = schema.pullCards;
@@ -32,14 +33,29 @@ const today = () => new Date().toISOString().slice(0, 10);
 const cleanDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) && !Number.isNaN(Date.parse(v)) && v <= today() ? v : today());
 const newToken = () => crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "").slice(0, 8);
 
+// The kind of product, read from its name (the catalog's sealed product names, or what the member typed).
+const KIND_WORDS = [
+  ["upc", /ultra[- ]?premium|\bupc\b/i],
+  ["etb", /elite trainer box|\betb\b/i],
+  ["booster_bundle", /booster bundle/i],
+  ["booster_box", /booster box|booster display|display box|\bbooster case\b/i],
+  ["tin", /\btins?\b/i],
+  ["blister", /blister|checklane|sleeved booster/i],
+  ["collection", /collection|premium box|\bbox\b/i],
+  ["packs", /\bpacks?\b|booster/i],
+];
+export const guessKind = (name) => KIND_WORDS.find(([, re]) => re.test(String(name || "")))?.[0] || "other";
+
 /** The opening's fields as the member gave them, cleaned. */
 export function cleanSession(input = {}) {
-  const kind = KINDS.some(([v]) => v === input.productKind) ? input.productKind : "other";
+  const sealedName = clip(input.sealedName, 120) || null;
+  const title = clip(input.title, 120) || sealedName || "Opening";
+  const kind = KINDS.some(([v]) => v === input.productKind) ? input.productKind : guessKind(`${sealedName || ""} ${title}`);
   return {
-    title: clip(input.title, 80) || kindLabel(kind),
+    title,
     productKind: kind,
     sealedProductId: clip(input.sealedProductId, 40) || null,
-    sealedName: clip(input.sealedName, 120) || null,
+    sealedName,
     sealedImage: /^https:\/\//.test(String(input.sealedImage || "")) ? String(input.sealedImage).slice(0, 400) : null,
     openedOn: cleanDate(input.openedOn),
     notes: String(input.notes ?? "").trim().slice(0, 1000) || null,

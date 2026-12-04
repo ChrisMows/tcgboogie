@@ -49,7 +49,7 @@ export default async function PullsPage() {
                 </span>
                 <span className="pull-opening-text">
                   <b>{o.title}</b>
-                  <span className="small muted">{day(o.openedOn)} · {kindLabel(o.productKind)}{o.shareToken ? " · 🔗 Shared" : ""}</span>
+                  <span className="small muted">{[day(o.openedOn), kindLabel(o.productKind)].filter(Boolean).join(" · ")}{o.shareToken ? " · 🔗 Shared" : ""}</span>
                   <span className="small">
                     {o.cards ? <>{o.cards} card{o.cards === 1 ? "" : "s"} · <b className="pull-opening-value">{money(o.value)}</b></> : <span className="muted">No cards added yet</span>}
                     {o.top[0]?.unitValue ? <span className="muted"> · best: {o.top[0].name.replace(/\s*\(.*\)$/, "")} {cardMoney(o.top[0].unitValue)}</span> : null}

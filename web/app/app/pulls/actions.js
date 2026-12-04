@@ -19,6 +19,8 @@ const fieldsFrom = (formData) => ({
   sealedProductId: formData.get("sealedProductId"), sealedName: formData.get("sealedName"), sealedImage: formData.get("sealedImage"),
 });
 
+const named = (formData) => Boolean(String(formData.get("title") || formData.get("sealedName") || "").trim());
+
 function refresh(id) {
   revalidatePath("/app/pulls");
   if (id) revalidatePath(`/app/pulls/${id}`);
@@ -28,7 +30,7 @@ function refresh(id) {
 export async function createOpeningAction(prev, formData) {
   const user = await requireUser("/app/pulls/new");
   if (!user.plan.pulls) return { error: OFF };
-  if (!String(formData.get("title") || "").trim()) return { error: "Say what you opened, like “30th Celebrations UPC”." };
+  if (!named(formData)) return { error: "Pick what you opened, or type it in." };
   const res = await createOpening(user.id, fieldsFrom(formData));
   if (res.error) return { error: res.error };
   refresh();
@@ -39,7 +41,7 @@ export async function createOpeningAction(prev, formData) {
 export async function updateOpeningAction(prev, formData) {
   const user = await requireUser("/app/pulls");
   const id = Number(formData.get("id"));
-  if (!String(formData.get("title") || "").trim()) return { error: "Say what you opened." };
+  if (!named(formData)) return { error: "Pick what you opened, or type it in." };
   if (!await updateOpening(user.id, id, fieldsFrom(formData))) return { error: "That opening isn't in your pulls any more." };
   refresh(id);
   return { ok: true, at: Date.now() };
