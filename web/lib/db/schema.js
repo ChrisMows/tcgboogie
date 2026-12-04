@@ -602,3 +602,37 @@ export const savedDecks = pgTable("saved_deck", {
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
 }, (t) => [index("saved_deck_user_idx").on(t.userId)]);
+
+// Pulls (/app/pulls): a member's product openings and the cards they pulled. share_token (off by default) makes a
+// public /pulls/<token> link for that one opening; turning sharing off clears it. Deleted with the account.
+export const pullSessions = pgTable("pull_session", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(), // what was opened, in the member's words ("30th Celebrations UPC")
+  productKind: text("product_kind").notNull().default("other"), // upc / etb / booster_box / booster_bundle / packs / tin / collection / other
+  sealedProductId: text("sealed_product_id"), // the sealed product from the catalog, if picked
+  sealedName: text("sealed_name"),
+  sealedImage: text("sealed_image"),
+  openedOn: date("opened_on").notNull(),
+  notes: text("notes"),
+  shareToken: text("share_token"),
+  createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
+}, (t) => [index("pull_session_user_idx").on(t.userId), uniqueIndex("pull_session_share_idx").on(t.shareToken)]);
+
+export const pullCards = pgTable("pull_card", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id").notNull().references(() => pullSessions.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  productId: text("product_id").notNull(),
+  name: text("name").notNull(),
+  setName: text("set_name"),
+  number: text("number"),
+  rarity: text("rarity"),
+  image: text("image"),
+  language: text("language"),
+  quantity: integer("quantity").notNull().default(1),
+  unitValue: doublePrecision("unit_value"), // Near Mint market value, from saved prices (refreshed on the member's opening page)
+  inCollection: boolean("in_collection").notNull().default(false), // added to the collection from the opening
+  createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+}, (t) => [index("pull_card_session_idx").on(t.sessionId), index("pull_card_user_idx").on(t.userId)]);

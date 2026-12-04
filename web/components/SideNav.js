@@ -17,6 +17,7 @@ const LINKS = [
   ["/app/decks", "Decks", "🃏", (p) => p.startsWith("/app/decks")],
   ["/app/grade-and-flip", "Grade & Flip", "💎", (p) => p.startsWith("/app/grade-and-flip")],
   ["/app/watches", "Price alerts", "🔔", (p) => p.startsWith("/app/watches")],
+  ["/app/pulls", "Pulls", "🎴", (p) => p.startsWith("/app/pulls")],
   [SETS_PAGE, "Sets", "🗂", (p) => p.startsWith(SETS_PAGE)], // members' Sets (not in the top bar once signed in)
 ];
 // Bottom section, also A–Z. Admin and Logs are for admins only.
@@ -49,6 +50,7 @@ const PREMIUM = [
     lock: (a) => (a.gradeFlip ? null : "🔒 Ultra") },
   // Free for everyone (Admin → Features can change that); it lives here because the phone bar has no room for a tab.
   { href: "/app/decks", label: "Decks", icon: "🃏", note: "Top tournament decks and what you own of them", lock: () => null },
+  { href: "/app/pulls", label: "Pulls", icon: "🎴", note: "Log what you pull from each opening and share it", lock: () => null },
 ];
 const inPremium = (p) => PREMIUM.some((f) => p.startsWith(f.href));
 

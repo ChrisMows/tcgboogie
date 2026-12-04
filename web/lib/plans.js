@@ -41,6 +41,7 @@ export const PLANS = {
     ebayListingAlerts: false,
     reportSales: true, // "Report a sale we're missing" on card pages
     decks: true, // Decks: the tournament meta and how much of each top deck you own (lib/meta.js)
+    pulls: true, // Pulls: log what you pulled from each opening, and share a link to it (lib/pulls.js)
   },
   premium: {
     key: "premium",
@@ -80,6 +81,7 @@ export const PLANS = {
     ebayListingAlerts: true,
     reportSales: true,
     decks: true,
+    pulls: true,
   },
 };
 
@@ -171,6 +173,8 @@ export const FEATURES = [
   { key: "reportSales", group: "Collection", label: "Report a sale we're missing", get: (p) => p.reportSales, set: (p, on) => ({ reportSales: on }) },
   { key: "decks", group: "Collection", label: "Decks (tournament meta and deck building)", help: "Top Standard decks from online tournaments, and how much of each one members already own.",
     get: (p) => p.decks, set: (p, on) => ({ decks: on }) },
+  { key: "pulls", group: "Collection", label: "Pulls (log and share pack openings)", help: "Log the cards pulled from each product opened, look back by date, and share a link to an opening.",
+    get: (p) => p.pulls, set: (p, on) => ({ pulls: on }) },
 ];
 
 /** Who gets each feature by default (no admin choice): { key: { free, premium } }. */

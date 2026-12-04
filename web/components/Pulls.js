@@ -1,0 +1,287 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import CardThumb from "@/components/CardThumb";
+import ShareLink from "@/components/ShareLink";
+import { useToast } from "@/components/Toast";
+import { searchCatalog } from "@/app/app/collection/actions";
+import {
+  addPullAction, changePullQuantity, collectPullAction, createOpeningAction, removePullAction, shareOpening, updateOpeningAction,
+} from "@/app/app/pulls/actions";
+import { cardMoney, money, nmPrice } from "@/lib/collection";
+
+// Pulls (app/app/pulls): the opening form, the card search that adds pulls, the pulled cards and the share switch.
+
+const KINDS = [
+  ["upc", "Ultra-Premium Collection"], ["etb", "Elite Trainer Box"], ["booster_box", "Booster box"], ["booster_bundle", "Booster bundle"],
+  ["packs", "Booster packs"], ["tin", "Tin"], ["collection", "Collection box"], ["blister", "Blister"], ["other", "Other"],
+];
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const priceOf = (p) => (p.type === "sealed" ? p.prices?.market : nmPrice(p));
+
+/** Search the catalog as you type (the same search as Add cards, with its limits), a few answers kept per visit. */
+function useCatalogSearch(q) {
+  const [results, setResults] = useState(null);
+  const [error, setError] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const seq = useRef(0);
+  const answers = useRef(new Map());
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setResults(null); setError(null); setSearching(false); return; }
+    const n = ++seq.current;
+    setSearching(true);
+    const t = setTimeout(async () => {
+      const key = term.toLowerCase();
+      const res = answers.current.get(key) || await searchCatalog(term).catch(() => ({ ok: false, error: "The search didn't answer. Please try again." }));
+      if (res.ok) answers.current.set(key, res);
+      if (n !== seq.current) return;
+      setSearching(false);
+      if (!res.ok) { setResults([]); setError(res.error); return; }
+      setError(null);
+      setResults(res.results);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]);
+  return { results, error, searching };
+}
+
+/** The opening's details: what was opened, the kind of product, the date and notes; a sealed product from the catalog is optional. */
+export function OpeningForm({ opening = null, onDone }) {
+  const [state, act, pending] = useActionState(opening ? updateOpeningAction : createOpeningAction, null);
+  const [sealed, setSealed] = useState(opening?.sealedProductId ? { id: opening.sealedProductId, name: opening.sealedName, image: opening.sealedImage } : null);
+  const [title, setTitle] = useState(opening?.title || "");
+  const [finding, setFinding] = useState(false);
+  const [q, setQ] = useState("");
+  const { results, error, searching } = useCatalogSearch(finding ? q : "");
+  const sealedResults = (results || []).filter((p) => p.type === "sealed");
+  useEffect(() => { if (state?.ok) onDone?.(); }, [state, onDone]);
+
+  return (
+    <form action={act} className="pull-form">
+      {opening && <input type="hidden" name="id" value={opening.id} />}
+      <input type="hidden" name="sealedProductId" value={sealed?.id || ""} />
+      <input type="hidden" name="sealedName" value={sealed?.name || ""} />
+      <input type="hidden" name="sealedImage" value={sealed?.image || ""} />
+      <label className="pull-field">
+        <span>What did you open?</span>
+        <input type="text" name="title" required maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="30th Celebrations UPC" autoFocus={!opening} />
+      </label>
+      <div className="pull-form-row">
+        <label className="pull-field">
+          <span>Kind of product</span>
+          <select name="productKind" defaultValue={opening?.productKind || "upc"}>
+            {KINDS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+        </label>
+        <label className="pull-field">
+          <span>Opened on</span>
+          <input type="date" name="openedOn" required defaultValue={opening?.openedOn || today()} max={today()} />
+        </label>
+      </div>
+
+      <div className="pull-field">
+        <span>Sealed product <span className="muted">(optional)</span></span>
+        {sealed ? (
+          <div className="pull-sealed">
+            <CardThumb item={{ image: sealed.image, name: sealed.name, type: "sealed" }} width={44} />
+            <b>{sealed.name}</b>
+            <button type="button" className="btn ghost sm" onClick={() => setSealed(null)}>Change</button>
+          </div>
+        ) : finding ? (
+          <div className="pull-sealed-find">
+            <div className="search-box">
+              <span aria-hidden="true">⌕</span>
+              <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sealed products, like “Celebrations UPC”" aria-label="Search sealed products" autoFocus />
+              {searching && <span className="small muted">Searching…</span>}
+              <button type="button" className="btn ghost sm" onClick={() => { setFinding(false); setQ(""); }}>Cancel</button>
+            </div>
+            {error && <p className="hint">{error}</p>}
+            {results && !searching && !error && !sealedResults.length && <p className="hint">No sealed products match. Try “Elite Trainer Box” or the set name.</p>}
+            {sealedResults.length > 0 && (
+              <ul className="pull-sealed-list">
+                {sealedResults.slice(0, 8).map((p) => (
+                  <li key={p.id}>
+                    <button type="button" onClick={() => { setSealed({ id: p.id, name: p.name, image: p.image }); if (!title.trim()) setTitle(p.name.slice(0, 80)); setFinding(false); setQ(""); }}>
+                      <CardThumb item={p} width={44} />
+                      <span><b>{p.name}</b><span className="small muted">{p.setName}{priceOf(p) ? ` · ${money(priceOf(p))}` : ""}</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <button type="button" className="btn sm" onClick={() => setFinding(true)}>Pick it from the catalog</button>
+        )}
+      </div>
+
+      <label className="pull-field">
+        <span>Notes <span className="muted">(optional)</span></span>
+        <textarea name="notes" rows={2} maxLength={1000} defaultValue={opening?.notes || ""} placeholder="Where you bought it, who you opened it with…" />
+      </label>
+      {state?.error && <p className="notice bad">{state.error}</p>}
+      <div className="pull-form-acts">
+        <button className="btn primary" disabled={pending}>{pending ? "Saving…" : opening ? "Save changes" : "Next: add your pulls"}</button>
+        {onDone && <button type="button" className="btn ghost" onClick={onDone}>Cancel</button>}
+      </div>
+    </form>
+  );
+}
+
+/** The opening's header with an Edit button that swaps in the form. */
+export function OpeningDetails({ opening, children }) {
+  const [editing, setEditing] = useState(false);
+  const router = useRouter();
+  if (editing) return <div className="panel"><OpeningForm opening={opening} onDone={() => { setEditing(false); router.refresh(); }} /></div>;
+  return (
+    <div className="pull-head-row">
+      {children}
+      <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit details</button>
+    </div>
+  );
+}
+
+/** Search the catalog and tap a card to add it to the opening (tap again for another copy). */
+export function PullAdder({ sessionId, isDemo, startOpen = false }) {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [toCollection, setToCollection] = useState(false);
+  const { results, error, searching } = useCatalogSearch(q);
+  const [busy, setBusy] = useState(null);
+  const [, start] = useTransition();
+  const [toast, show] = useToast();
+  const [shown, setShown] = useState(12);
+  const inputRef = useRef(null);
+  useEffect(() => setShown(12), [results]);
+
+  const add = (p) => {
+    setBusy(p.id);
+    start(async () => {
+      const res = await addPullAction(sessionId, p.id, { language: p.language || "english", toCollection });
+      setBusy(null);
+      if (!res.ok) return show(res.error, null, "bad");
+      show(`Pulled ${p.name.replace(/\s*\(.*\)$/, "")}${res.added ? " · added to your collection" : ""}`);
+      router.refresh();
+    });
+  };
+
+  return (
+    <div className="pull-adder">
+      <div className="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input ref={inputRef} type="text" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={startOpen}
+          placeholder="Search a card you pulled: name + number" aria-label="Search cards you pulled" />
+        {searching && <span className="small muted">Searching…</span>}
+        {q && <button type="button" className="search-clear" onClick={() => { setQ(""); inputRef.current?.focus(); }} aria-label="Clear search">✕</button>}
+      </div>
+      <label className="pull-collect-toggle">
+        <input type="checkbox" checked={toCollection} onChange={(e) => setToCollection(e.target.checked)} />
+        <span>Also add each card to my collection (Near Mint)</span>
+      </label>
+      {isDemo && !q && <p className="hint">Preview catalog (a few sample cards): try “Charizard”, “151”, “Umbreon” or “Base Set”.</p>}
+      {error && <p className="hint">{error}</p>}
+      {results && results.length > 0 && (
+        <>
+          <ul className="result-grid pull-results">
+            {results.filter((p) => p.type !== "sealed").slice(0, shown).map((p) => (
+              <li key={`${p.id}:${p.language || "english"}`} className="result-tile">
+                <button type="button" className="result-tile-main" onClick={() => add(p)} disabled={busy === p.id} title="Add to this opening">
+                  <span className="result-tile-art"><CardThumb item={p} width={150} /></span>
+                  <b className="result-tile-name">{p.name}</b>
+                  <span className="small muted result-tile-set">{p.setName}{p.number ? ` · ${p.number}` : ""}{p.rarity ? ` · ${p.rarity}` : ""}</span>
+                  <span className="result-price">{p.memberAdded ? <span className="small muted">No price data</span> : money(priceOf(p))}</span>
+                </button>
+                <button type="button" className="btn sm primary" disabled={busy === p.id} onClick={() => add(p)}>{busy === p.id ? "Adding…" : "+ Pulled it"}</button>
+              </li>
+            ))}
+          </ul>
+          {results.length > shown && <button type="button" className="btn ghost sm result-more" onClick={() => setShown((n) => n + 12)}>Show more</button>}
+        </>
+      )}
+      {toast}
+    </div>
+  );
+}
+
+/** The cards pulled, biggest value first: quantity, add to collection, remove. */
+export function PulledCards({ cards }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [toast, show] = useToast();
+  const run = (fn, done) => start(async () => {
+    const res = await fn();
+    if (res && res.ok === false && res.error) show(res.error, null, "bad");
+    else if (done) show(done);
+    router.refresh();
+  });
+  if (!cards.length) return <p className="muted pull-empty">No cards yet. Search above and tap each hit you pulled.</p>;
+  return (
+    <>
+      <ul className="pull-cards">
+        {cards.map((c) => (
+          <li key={c.id} className="pull-card">
+            <a href={`/app/cards/${c.productId}`} className="pull-card-art"><CardThumb item={c} width={120} /></a>
+            <div className="pull-card-info">
+              <b>{c.name}</b>
+              <span className="small muted">{c.setName}{c.number ? ` · ${c.number}` : ""}</span>
+              {c.rarity && <span className="small muted">{c.rarity}</span>}
+              <span className="pull-card-value">{c.unitValue ? cardMoney(c.unitValue) : "—"}{c.quantity > 1 && c.unitValue ? <span className="small muted"> × {c.quantity}</span> : null}</span>
+            </div>
+            <div className="pull-card-acts">
+              <span className="pull-qty">
+                <button type="button" aria-label="One fewer" disabled={pending || c.quantity <= 1} onClick={() => run(() => changePullQuantity(c.id, -1))}>−</button>
+                <span>{c.quantity}</span>
+                <button type="button" aria-label="One more" disabled={pending || c.quantity >= 99} onClick={() => run(() => changePullQuantity(c.id, 1))}>+</button>
+              </span>
+              {c.inCollection
+                ? <span className="small muted">✓ In collection</span>
+                : <button type="button" className="btn sm" disabled={pending} onClick={() => run(() => collectPullAction(c.id), "Added to your collection")}>+ Collection</button>}
+              <button type="button" className="link-btn small pull-remove" disabled={pending}
+                onClick={() => { if (confirm(`Take ${c.name} out of this opening?`)) run(() => removePullAction(c.id)); }}>Remove</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {toast}
+    </>
+  );
+}
+
+/** Share this opening: off by default; on makes a link anyone can open, off stops that link working. */
+export function OpeningShare({ id, url: startUrl }) {
+  const [url, setUrl] = useState(startUrl);
+  const [pending, start] = useTransition();
+  const toggle = (on) => start(async () => {
+    if (!on && !confirm("Turn sharing off? The link you sent will stop working.")) return;
+    const res = await shareOpening(id, on);
+    if (!res.error) setUrl(res.url);
+  });
+  return (
+    <div className="panel pull-share">
+      <div className="pull-share-head">
+        <div>
+          <b>Share this opening</b>
+          <p className="small muted">{url ? "Anyone with this link can see these pulls (not the rest of your account)." : "Send friends a link that shows every card you pulled."}</p>
+        </div>
+        <button type="button" className={`btn sm${url ? "" : " primary"}`} disabled={pending} onClick={() => toggle(!url)}>{url ? "Stop sharing" : "Get a link"}</button>
+      </div>
+      {url && <ShareLink url={url} title="My pulls on TCG Boogie" label="Link to this opening" />}
+    </div>
+  );
+}
+
+/** Delete the opening, after a confirm. */
+export function DeleteOpening({ id, action }) {
+  return (
+    <form action={action} className="pull-delete" onSubmit={(e) => { if (!confirm("Delete this opening and its list of pulls? This can't be undone.")) e.preventDefault(); }}>
+      <input type="hidden" name="id" value={id} />
+      <button className="btn danger sm">Delete this opening</button>
+      <span className="small muted">Cards you added to your collection stay there.</span>
+    </form>
+  );
+}
