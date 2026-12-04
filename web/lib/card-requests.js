@@ -8,6 +8,7 @@ import { linkIn, reportSale } from "@/lib/report-sale";
 import { asksForTopps, searchTopps } from "@/lib/topps";
 import { asksForSwu, searchSwu } from "@/lib/swu";
 import { lorcana } from "@/lib/lorcana";
+import { mergeOtherGames } from "@/lib/search-rank";
 import { parseTcgplayerInput } from "@/lib/watches";
 
 // "Can't find a card? Request it." Members send what they searched for and a link to the card.
@@ -169,12 +170,13 @@ export async function aliasMatches(query, limit = 3) {
 /**
  * The usual search, with products learned from requests first and member-added cards (no prices) after. Topps cards
  * (lib/topps.js), Star Wars: Unlimited cards (lib/swu.js) and Lorcana cards (lib/lorcana.js) come first when the search asks for them ("topps charizard",
- * "star wars vader"), else after the rest when few matched.
+ * "star wars vader", "homeworlds vader"). Otherwise Star Wars and Lorcana cards go where their match puts them
+ * (lib/search-rank.js), and Topps cards come after the rest when few matched.
  */
 export async function searchWithRequests(q) {
   const wantTopps = asksForTopps(q);
-  const wantSwu = asksForSwu(q);
-  const wantLorcana = !wantSwu && lorcana.asks(q);
+  const wantSwu = await asksForSwu(q);
+  const wantLorcana = !wantSwu && (await lorcana.asks(q));
   const wantOther = wantSwu || wantLorcana;
   const [learned, members, found, topps, swu, lcr] = await Promise.all([
     aliasMatches(q).then((rows) => Promise.all(rows.map((r) => getProduct(r.productId, { language: r.language }).catch(() => null)))),
@@ -195,10 +197,11 @@ export async function searchWithRequests(q) {
   const regular = otherLanguage ? [...members, ...ahead]
     : num ? [...ahead.filter(numberMatches), ...members, ...ahead.filter((p) => !numberMatches(p))]
       : [...ahead, ...members];
-  // Star Wars: Unlimited and Lorcana cards (lib/tcgcsv.js) work like Topps: first when the search asks for them, else
-  // after few matches.
+  // Star Wars: Unlimited and Lorcana cards (lib/tcgcsv.js) come first when the search asks for that game (names it, one
+  // of its sets or set codes). Otherwise each goes where its match puts it among the Pokémon results (lib/search-rank.js):
+  // a card typed out by name and number comes before loose Pokémon matches. Topps only when few matched.
   const all = wantSwu ? [...swu, ...regular] : wantLorcana ? [...lcr, ...regular] : wantTopps ? [...topps, ...regular]
-    : regular.length < 4 ? [...regular, ...topps, ...swu, ...lcr] : regular;
+    : [...mergeOtherGames(q, regular, [...swu, ...lcr]), ...(regular.length < 4 ? topps : [])];
   const seen = new Set();
   return all.filter((p) => {
     const k = `${p.id}:${p.language || "english"}`;

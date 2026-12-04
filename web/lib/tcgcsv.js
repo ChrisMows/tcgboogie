@@ -2,6 +2,7 @@ import "server-only";
 import { eq, inArray, like, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { log } from "@/lib/log";
+import { mergeOtherGames } from "@/lib/search-rank";
 
 // Card games priced from TCGCSV (tcgcsv.com): free daily copies of TCGplayer's prices, one category per game. Not the
 // Pokémon price service, so no credits. Each game (lib/swu.js, lib/lorcana.js) is this engine with its own settings:
@@ -162,13 +163,28 @@ export function makeTcgcsvGame(cfg) {
       });
     }
     const at = new Date().toISOString();
-    for (const [key, value] of [[SETS_KEY, sets], [IMPORT_KEY, { at, stamp, products: rows.length, sets: sets.length }]]) {
-      await db.insert(schema.appSettings).values({ key, value })
-        .onConflictDoUpdate({ target: schema.appSettings.key, set: { value, updatedAt: new Date() } });
-    }
+    const [before] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, SETS_KEY)).limit(1).catch(() => []);
+    const known = new Set((before?.value || []).map((s) => s.name));
+    const added = before?.value?.length ? sets.filter((s) => !known.has(s.name)).map((s) => s.name) : [];
+    const save = async (key, value) => db.insert(schema.appSettings).values({ key, value })
+      .onConflictDoUpdate({ target: schema.appSettings.key, set: { value, updatedAt: new Date() } });
+    const status = { at, stamp, products: rows.length, sets: sets.length };
+    await save(SETS_KEY, sets);
+    await save(IMPORT_KEY, status);
     const secs = Math.round((Date.now() - started) / 1000);
     void log("prices", "info", `${cfg.series} prices imported: ${rows.length} products in ${sets.length} sets (${secs}s)`);
-    return { products: rows.length, sets: sets.length, seconds: secs };
+    // Search reads the new import straight away (new sets included) and is checked against it.
+    if (g[MEM]) g[MEM].checkedAt = 0;
+    try {
+      const check = await checkSearch();
+      await save(IMPORT_KEY, { ...status, searchCheck: { at: new Date().toISOString(), cards: check.cards, failed: check.failed.slice(0, 20) } });
+      if (check.failed.length) void log("search", "error", `${cfg.short} search check: ${check.failed.length} of ${check.cards} cards didn't come up near the top: ${check.failed.slice(0, 5).join("; ")}`, { failed: check.failed.slice(0, 20) });
+      else void log("search", "info", `${cfg.short} search check passed: the top cards of all ${check.sets} sets come up by name and number`);
+      if (added.length) void log("search", "info", `New ${cfg.short} set${added.length > 1 ? "s" : ""} in search: ${added.join(", ")}${check.failed.length ? " (see the search check error)" : " (checked: their cards come up)"}`);
+    } catch (e) {
+      void log("search", "warn", `${cfg.short} search check didn't run: ${e.message}`);
+    }
+    return { products: rows.length, sets: sets.length, seconds: secs, added };
   }
 
   // ---------- the copy in memory ----------
@@ -277,27 +293,83 @@ export function makeTcgcsvGame(cfg) {
     return out;
   }
 
-  /** Does a search ask for this game's cards? */
-  const asks = (q) => cfg.asks.test(String(q || ""));
+  // A set whose name could also be a Pokémon search ("Prerelease Promos", "2025 Gift Box") doesn't make a search this game's.
+  const SHARED_SET_NAME = /promo|gift box|convention|championship|exclusive/i;
+  const unzero = (w) => (/^\d+$/.test(w) ? w.replace(/^0+(?=\d)/, "") : w);
 
   /**
-   * Products whose name, set, set code or number contain every search word ("vader", "elsa enchanted", "sor 10").
-   * Exact name starts first, then priciest.
+   * Does a search ask for this game's cards? It names the game or a special version (cfg.asks), one of the game's sets
+   * ("homeworlds vader", any set in the catalog, so a new set counts the day it's imported) or a set code with a card
+   * number ("sor 10", "jtl-45").
+   */
+  async function asks(q) {
+    if (cfg.asks.test(String(q || ""))) return true;
+    const t = ` ${words(q)} `;
+    if (t.trim().length < 3) return false;
+    const cat = await load().catch(() => null);
+    return Boolean(cat?.sets.some((s) => {
+      const name = words(s.name.slice(cfg.setPrefix.length));
+      if (name.length >= 5 && !SHARED_SET_NAME.test(s.name) && t.includes(` ${name} `)) return true;
+      const code = words(s.code || "");
+      return /^[a-z][a-z0-9]{2,}$/.test(code) && t.includes(` ${code} `) && new RegExp(` ${code} \\d`).test(t);
+    }));
+  }
+
+  /**
+   * Products whose name, set, set code or number contain every search word ("vader", "elsa enchanted", "sor 10",
+   * "asajj ventress 001/272": numbers match with or without their leading zeros). The card with the typed number first,
+   * then exact name starts, then priciest.
    */
   async function search(q, limit = 8) {
-    const ws = words(q).split(" ").filter((w) => w && !STOP.has(w));
+    const ws = words(q).split(" ").filter((w) => w && !STOP.has(w)).map(unzero);
     if (!ws.length) return [];
     const cat = await load();
     const codeOf = new Map(cat.sets.map((s) => [s.groupId, `${words(s.name)} ${words(s.code || "")}`]));
+    const nums = ws.filter((w) => /^\d+$/.test(w));
+    const numberOf = (r) => words(r.number || "").split(" ").map(unzero);
     const hits = [];
     for (const r of cat.byId.values()) {
-      const text = ` ${words(r.name)} ${codeOf.get(r.groupId) || ""} ${words(r.number || "")} ${r.type === "sealed" ? "sealed" : ""} `;
+      const text = ` ${words(r.name)} ${codeOf.get(r.groupId) || ""} ${numberOf(r).join(" ")} ${r.type === "sealed" ? "sealed" : ""} `;
       if (ws.every((w) => text.includes(` ${w}`))) hits.push(r);
     }
-    const first = ws[0];
+    const first = ws.find((w) => !/^\d+$/.test(w)) || ws[0];
+    const exactNumber = (r) => nums.length > 0 && numberOf(r).some((n) => nums.includes(n));
     const price = (r) => PRINTINGS.map((k) => r.prices?.[k]?.market).find((v) => v != null) ?? 0;
-    hits.sort((a, b) => Number(words(b.name).startsWith(first)) - Number(words(a.name).startsWith(first)) || price(b) - price(a));
+    hits.sort((a, b) => Number(exactNumber(b)) - Number(exactNumber(a))
+      || Number(words(b.name).startsWith(first)) - Number(words(a.name).startsWith(first)) || price(b) - price(a));
     return hits.slice(0, limit).map((r) => toProduct(cat, r));
+  }
+
+  /**
+   * The search check, run after every import so a new set is checked the day it lands: each set's 3 priciest cards,
+   * typed as members do ("Asajj Ventress - No Time For Regret 1/272", and without the subtitle), must come up in the
+   * first 5 results, ranked against 8 loose Pokémon matches sharing the number (lib/search-rank.js, what members get);
+   * and naming the set must make the search this game's. Returns { cards, sets, failed: [descriptions] }.
+   */
+  async function checkSearch() {
+    const cat = await load();
+    const failed = [];
+    let cards = 0;
+    for (const set of cat.sets) {
+      const label = set.name.slice(cfg.setPrefix.length);
+      if (!SHARED_SET_NAME.test(set.name) && words(label).length >= 5 && !(await asks(`${label} card`))) failed.push(`naming "${label}" doesn't search ${cfg.short}`);
+      const price = (r) => Math.max(0, ...Object.values(r.prices || {}).map((v) => Number(v?.market) || 0));
+      const top = [...cat.byId.values()].filter((r) => r.groupId === set.groupId && r.type === "card" && r.number)
+        .sort((a, b) => price(b) - price(a)).slice(0, 3);
+      for (const r of top) {
+        cards++;
+        for (const q of [`${r.name} ${r.number}`, `${String(r.name).split(" - ")[0]} ${String(r.number).split("/")[0]}`]) {
+          const own = await search(q, 8);
+          const decoys = Array.from({ length: 8 }, (_, i) => ({ id: `decoy${i}`, name: `${String(r.name).split(" ")[0]}mon`, number: r.number }));
+          const ranked = mergeOtherGames(q, decoys, own);
+          const at = ranked.findIndex((p) => p.id === r.productId);
+          // Several cards share the name and number (a Hyperspace copy, another set): fine if one of them is up top.
+          const same = (p) => words(p.name).startsWith(words(String(r.name).split(" - ")[0])) && String(p.number) === String(r.number);
+          if (at < 0 || (at >= 5 && !ranked.slice(0, 5).some(same))) { failed.push(`"${q}" (${label}) ${at < 0 ? "not found" : `came ${at + 1}th`}`); break; }
+        }
+      }
+    }
+    return { cards, sets: cat.sets.length, failed };
   }
 
   /** Admin → Status: when the last import ran and how big it was. */
@@ -307,5 +379,5 @@ export function makeTcgcsvGame(cfg) {
     return row?.value || null;
   }
 
-  return { key: cfg.key, series: cfg.series, short: cfg.short, setPrefix: cfg.setPrefix, isId, refresh, prefetch, product, sets, setByName, setCards, asks, search, importStatus };
+  return { key: cfg.key, series: cfg.series, short: cfg.short, setPrefix: cfg.setPrefix, isId, refresh, prefetch, product, sets, setByName, setCards, asks, search, checkSearch, importStatus };
 }
