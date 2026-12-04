@@ -253,7 +253,9 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
                   <button type="button" className="result-tile-main" onClick={() => add(p)} disabled={busy === p.id} title="Add to this opening">
                     <span className="result-tile-art"><CardThumb item={p} width={150} /></span>
                     <b className="result-tile-name">{p.name}</b>
-                    <span className="small muted result-tile-set">{scoped ? "" : p.setName}{p.number ? `${scoped ? "" : " · "}${p.number}` : ""}{p.rarity ? ` · ${p.rarity}` : ""}</span>
+                    <span className="small muted result-tile-set">
+                      {[scoped && p.setName === set.sets[0] ? null : setLabel(p.setName || "").name, p.number, p.rarity].filter(Boolean).join(" · ")}
+                    </span>
                     <span className="result-price">{p.memberAdded ? <span className="small muted">No price data</span> : money(price)}</span>
                   </button>
                   <button type="button" className="btn sm primary" disabled={busy === p.id} onClick={() => add(p)}>{busy === p.id ? "Adding…" : "+ Pulled it"}</button>
@@ -344,5 +346,26 @@ export function DeleteOpening({ id, action }) {
       <button className="btn danger sm">Delete this opening</button>
       <span className="small muted">Cards you added to your collection stay there.</span>
     </form>
+  );
+}
+
+/**
+ * "Add a card you pulled" as a section that folds away: open while the opening has no cards (or was just made),
+ * closed once there are some, so the list of pulls isn't under a long grid of search results. Folding keeps the
+ * search and the loaded set (it's only hidden).
+ */
+export function PullAdderPanel({ startOpen, ...props }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <section className={`panel pull-add-panel${open ? " open" : ""}`}>
+      <button type="button" className="pull-add-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <h2>Add a card you pulled</h2>
+        <span className="pull-add-chev" aria-hidden="true">{open ? "▴" : "▾"}</span>
+      </button>
+      <div hidden={!open}>
+        <PullAdder {...props} startOpen={props.startOpen && open} />
+        <button type="button" className="btn sm pull-add-done" onClick={() => { setOpen(false); }}>Done adding</button>
+      </div>
+    </section>
   );
 }

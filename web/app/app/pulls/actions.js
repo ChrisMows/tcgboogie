@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { addItem } from "@/app/app/collection/actions";
 import { getProduct, getSetCards, listSets } from "@/lib/catalog";
 import { nmPrice } from "@/lib/collection";
-import { setLabel } from "@/lib/sets";
+import { eraOf, setLabel } from "@/lib/sets";
 import {
   addPull, createOpening, deleteOpening, getOpening, getPull, patchPull, removePull, setOpeningShare, setPullQuantity, updateOpening,
 } from "@/lib/pulls";
@@ -172,7 +172,24 @@ export async function pullSetCards(sessionId) {
   return { sets: loaded, cards };
 }
 
-/** The set an opening's sealed product belongs to, and that set's subsets (up to 4 names). */
+// Sealed products that come with promo cards (UPCs, collection boxes, ETBs, tins, blisters): their cards can be from
+// the era's promo set ("SV: Scarlet & Violet Promo Cards", "SWSH: Sword & Shield Promo Cards"), which the catalog
+// keeps as its own set. Booster boxes, bundles and loose packs hold only the set's own cards.
+const WITH_PROMOS = new Set(["upc", "collection", "etb", "tin", "blister", "other"]);
+const NOT_ERA_PROMOS = /mcdonald|jumbo|league|championship|trick or trade|prerelease|staff|world/i;
+
+/** The era's promo set for a set: a promo set with an era code only ("SV:", "SWSH:", "ME:") from the same era. */
+function eraPromos(all, setName) {
+  const set = all.find((s) => s.name === setName);
+  if (!set) return null;
+  const era = eraOf(set);
+  const promos = all.filter((s) => /promo/i.test(s.name) && !NOT_ERA_PROMOS.test(s.name) && eraOf(s) === era
+    && (/^[A-Z]+$/.test(setLabel(s.name).code || "") || /black star/i.test(s.name)));
+  // The era's main promo set is the biggest one.
+  return promos.sort((a, b) => (b.total || b.printedTotal || 0) - (a.total || a.printedTotal || 0))[0]?.name || null;
+}
+
+/** The set an opening's sealed product belongs to, that set's subsets, and the era's promos for products that include them. */
 async function setNamesFor(opening) {
   if (!opening?.sealedProductId) return [];
   let sealed;
@@ -182,7 +199,9 @@ async function setNamesFor(opening) {
   } catch { sealed = null; }
   if (!sealed?.setName) return [];
   const all = await listSets().catch(() => []);
-  return [...new Set([sealed.setName, ...all.map((s) => s.name).filter((n) => isSubset(n, sealed.setName))])].slice(0, 4);
+  const names = [sealed.setName, ...all.map((s) => s.name).filter((n) => isSubset(n, sealed.setName))].slice(0, 3);
+  const promos = WITH_PROMOS.has(opening.productKind) ? eraPromos(all, sealed.setName) : null;
+  return [...new Set([...names, ...(promos ? [promos] : [])])];
 }
 
 /** A card from the opening's saved set list (no lookup), for a card that has no saved price of its own yet. */

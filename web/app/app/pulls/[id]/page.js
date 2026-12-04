@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
-import { DeleteOpening, OpeningDetails, OpeningShare, PullAdder, PulledCards } from "@/components/Pulls";
+import { DeleteOpening, OpeningDetails, OpeningShare, PullAdderPanel, PulledCards } from "@/components/Pulls";
 import { deleteOpeningAction } from "../actions";
 import { catalogLive } from "@/lib/catalog";
 import { money, nmPrice } from "@/lib/collection";
@@ -62,10 +62,8 @@ export default async function OpeningPage({ params, searchParams }) {
 
       {sp?.new && !cards.length && <p className="notice good">Opening saved. Now search for each card you pulled and tap it to add it.</p>}
 
-      <section className="panel">
-        <h2>Add a card you pulled</h2>
-        <PullAdder sessionId={opening.id} isDemo={user.demo || !catalogLive()} startOpen={Boolean(sp?.new)} sealed={Boolean(opening.sealedProductId)} />
-      </section>
+      <PullAdderPanel startOpen={Boolean(sp?.new) || !cards.length} sessionId={opening.id} isDemo={user.demo || !catalogLive()}
+        sealed={Boolean(opening.sealedProductId)} />
 
       <section className="panel">
         <h2>Your pulls</h2>

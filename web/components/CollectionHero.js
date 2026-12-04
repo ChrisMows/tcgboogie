@@ -32,6 +32,7 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
       ? { key: "export", label: "Export", icon: "⤓", href: "/app/collection/export", download: true }
       : { key: "export", label: "Export", icon: "🔒", href: "/app/premium?from=export" },
     { key: "finder", label: "Grade & Flip", icon: plan?.gradingFinder ? "🔎" : "🔒", href: "/app/grade-and-flip" },
+    ...(plan?.pulls === false ? [] : [{ key: "pulls", label: "Pulls", icon: "🎴", href: "/app/pulls" }]), // log what you pulled from each opening
     { key: "sets", label: "Sets", icon: "▦", href: "/app/collection/sets" },
     { key: "movers", label: "Top Movers", icon: "📈", href: "/app/collection/movers" },
     { key: "trade", label: "Trade Analyzer", icon: tradeAllowed ? "⇄" : "🔒", href: "/app/collection/trade" },

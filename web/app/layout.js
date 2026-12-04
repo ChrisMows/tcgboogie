@@ -128,7 +128,8 @@ twq('config','ri3dv');}`}</Script>
               {navLinks.map((l) => (l.menu === "sets" ? <SetsMenu key={l.href} sets={recentSets} /> : <Link key={l.href} href={l.href}>{l.label}</Link>))}
             </nav>
             <div className="header-actions">
-              <MobileMenu links={navLinks} signedIn={Boolean(user)} />
+              {/* Phones: members also get Pulls here (the tab bar only has it inside the Premium menu). */}
+              <MobileMenu links={user?.plan?.pulls ? [...navLinks.slice(0, 1), { href: "/app/pulls", label: "Pulls" }, ...navLinks.slice(1)] : navLinks} signedIn={Boolean(user)} />
               {user && (
                 <SuggestIdea source="header" className="idea-btn" title="Suggest an idea"
                   label={<><span aria-hidden="true">💡</span><span className="idea-btn-text">Suggest an idea</span></>} />

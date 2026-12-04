@@ -132,6 +132,7 @@ export default async function HomePage({ searchParams }) {
               <Link href="/app/collection/photo"><span aria-hidden="true">📷</span>Scan cards</Link>
               <Link href="/app/watches"><span aria-hidden="true">🔔</span>Price alert</Link>
               <Link href="/app/deals"><span aria-hidden="true">⚡</span>Deal filter</Link>
+              {user.plan.pulls && <Link href="/app/pulls"><span aria-hidden="true">🎴</span>Log pulls</Link>}
             </nav>
 
             <HomePromo
