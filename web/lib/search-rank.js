@@ -10,7 +10,11 @@
 const STOP = new Set(["card", "cards", "the", "of", "a", "and", "star", "wars", "swu", "unlimited", "disney", "lorcana", "pokemon",
   "foil", "holo", "normal", "english", "eng", "tcg", "japanese", "japan", "jp", "jpn"]);
 
-const plain = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Words that name a kind of product, not which one: a near match must match some other word too.
+export const TYPE_WORDS = new Set(["booster", "box", "boxes", "pack", "packs", "case", "display", "bundle", "elite", "trainer", "collection",
+  "premium", "ultra", "special", "tin", "tins", "mini", "blister", "deck", "decks", "set", "starter", "battle", "build", "kit", "prerelease", "sealed"]);
+
+const plain =(s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const unzero = (n) => n.replace(/^0+(?=\d)/, "");
 
 /** The search's name words and its first number ("Asajj Ventress 001/272" -> ["asajj", "ventress"], "1"). */
@@ -27,14 +31,18 @@ export function numberMatches(p, number) {
 }
 
 /**
- * How well a result matches the search: 3 every name word is a word of its name and the number matches, 2 every name
- * word is in its name (the number, if typed, doesn't match), 1 the number matches, 0 neither.
+ * How well a result matches the search, by its name and set ("m7 booster box"): 3 every name word is there and the
+ * number matches, 2 every name word is there (the number, if typed, doesn't match), 1.5 all but one of 3+ name words
+ * ("mega abyss pack" -> Abyss Eye Booster Pack), 1 the number matches, 0 none of these.
  */
 export function matchQuality(p, parts) {
-  const name = ` ${plain(p?.name)} `;
-  const named = parts.names.length > 0 && parts.names.every((w) => name.includes(` ${w}`)); // a half-typed word counts
+  const text = ` ${plain(p?.name)} ${plain(p?.setName)} `;
+  const lost = parts.names.filter((w) => !text.includes(` ${w}`)); // a half-typed word counts
+  const missed = lost.length;
+  const named = parts.names.length > 0 && missed === 0;
   const num = numberMatches(p, parts.number);
-  return named && (num || !parts.number) ? 3 : named ? 2 : num ? 1 : 0;
+  const near = parts.names.length >= 3 && missed === 1 && parts.names.some((w) => w !== lost[0] && !TYPE_WORDS.has(w));
+  return named && (num || !parts.number) ? 3 : named ? 2 : near ? 1.5 : num ? 1 : 0;
 }
 
 /**
@@ -45,8 +53,8 @@ export function matchQuality(p, parts) {
 export function mergeOtherGames(q, regular, others) {
   const parts = searchParts(q);
   const scored = others.map((p) => ({ p, s: matchQuality(p, parts) })).sort((a, b) => b.s - a.s);
-  const strong = scored.filter((x) => x.s >= 2);
-  const weak = scored.filter((x) => x.s < 2).map((x) => x.p);
+  const strong = scored.filter((x) => x.s >= 1.5);
+  const weak = scored.filter((x) => x.s < 1.5).map((x) => x.p);
   // Each goes right after the last Pokémon result matching at least as well (the Pokémon order is kept as it is).
   const rq = regular.map((p) => matchQuality(p, parts));
   const after = (s) => rq.reduce((last, q, i) => (q >= s ? i : last), -1);

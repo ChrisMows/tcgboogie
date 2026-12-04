@@ -2,7 +2,7 @@ import "server-only";
 import { eq, inArray, like, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { log } from "@/lib/log";
-import { mergeOtherGames } from "@/lib/search-rank";
+import { mergeOtherGames, TYPE_WORDS } from "@/lib/search-rank";
 
 // Card games priced from TCGCSV (tcgcsv.com): free daily copies of TCGplayer's prices, one category per game. Not the
 // Pokémon price service, so no credits. Each game (lib/swu.js, lib/lorcana.js) is this engine with its own settings:
@@ -403,10 +403,25 @@ export function makeTcgcsvGame(cfg) {
     const codeOf = new Map(cat.sets.map((s) => [s.groupId, `${words(s.name)} ${words(s.code || "")}`]));
     const nums = ws.filter((w) => /^\d+$/.test(w));
     const numberOf = (r) => words(r.number || "").split(" ").map(unzero);
-    const hits = [];
+    let hits = [];
+    // Every word but one (3+ words; never a number, and the rest not just product kinds like "booster box"): "mega abyss
+    // pack" -> Abyss Eye Booster Pack. df: how many products have each word, so a near match leaving out a common word
+    // ("mega") comes before one leaving out a rare one ("abyss").
+    const near = [];
+    const df = new Map();
+    const distinct = (w) => !TYPE_WORDS.has(w) && !/^\d+$/.test(w);
     for (const r of cat.byId.values()) {
       const text = ` ${words(r.name)} ${codeOf.get(r.groupId) || ""} ${numberOf(r).join(" ")} ${r.type === "sealed" ? "sealed" : ""} `;
-      if (ws.every((w) => text.includes(` ${w}`))) hits.push(r);
+      const missed = ws.filter((w) => !text.includes(` ${w}`));
+      for (const w of ws) if (!missed.includes(w)) df.set(w, (df.get(w) || 0) + 1);
+      if (!missed.length) hits.push(r);
+      else if (ws.length >= 3 && missed.length === 1 && !/^\d+$/.test(missed[0]) && ws.some((w) => w !== missed[0] && distinct(w))) near.push({ r, missed: missed[0] });
+    }
+    // Nothing has every word (a misremembered or extra word): the near matches, which search-rank scores lower.
+    if (!hits.length && near.length) {
+      const price = (r) => PRINTINGS.map((k) => r.prices?.[k]?.market).find((v) => v != null) ?? 0;
+      return near.sort((a, b) => (df.get(b.missed) || 0) - (df.get(a.missed) || 0) || price(b.r) - price(a.r))
+        .slice(0, limit).map((x) => toProduct(cat, x.r));
     }
     const first = ws.find((w) => !/^\d+$/.test(w)) || ws[0];
     const exactNumber = (r) => nums.length > 0 && numberOf(r).some((n) => nums.includes(n));
