@@ -18,7 +18,7 @@ export const LIMITS = {
   searchDay: { max: 1200, windowMs: 24 * 60 * 60 * 1000, persist: true },
   cardPage: { max: 300, windowMs: 60 * 60 * 1000 }, // card pages opened
   pushTest: { max: 10, windowMs: 60 * 60 * 1000 }, // "Send a test" push alerts
-  setLoad: { max: 40, windowMs: 60 * 60 * 1000 }, // whole-set card lists (the expensive one)
+  setLoad: { max: 80, windowMs: 60 * 60 * 1000 }, // whole-set card lists (the expensive one); 40 an hour turned members away browsing sets (Dec 2026)
   deckCheck: { max: 60, windowMs: 60 * 60 * 1000 }, // Decks: "Check a deck" (database reads only, no paid lookups)
   smsCode: { max: 5, windowMs: 24 * 60 * 60 * 1000, persist: true }, // "text me a code" requests
   ebayList: { max: 30, windowMs: 60 * 60 * 1000 }, // eBay listings created
@@ -58,7 +58,8 @@ function allowInMemory(bucket, key) {
   return true;
 }
 
-export const SLOW_DOWN = "You're going a little fast. Give it a minute and try again.";
+// Shown when a limit is reached: says what happened without blaming the member.
+export const SLOW_DOWN = "The entry limit has been reached for now. It resets on its own, so please try again a little later.";
 
 /** A search: the 10-minute limit and the daily cap (search, searchDay). */
 export async function allowSearch(key) {
