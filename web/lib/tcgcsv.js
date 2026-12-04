@@ -36,7 +36,10 @@ const g = globalThis;
  * One TCGCSV game.
  * cfg: { key, category, prefix, series (the game's name), short ("Star Wars"), setPrefix ("Star Wars: "),
  *        foils (foil printings, best first), facts(ext) -> card facts, asks (RegExp: a search asks for this game),
- *        stop (search words to ignore), label (log name) }
+ *        stop (search words to ignore), label (log name),
+ *        sealedOnly (keep sealed products only), language ("japanese"; default "english"), listed (false: no set pages
+ *        or Sets menu entries), perRun (import that many sets a cron run instead of every set at once),
+ *        demoGroups (the demo reads only the newest that many sets) }
  */
 export function makeTcgcsvGame(cfg) {
   const BASE = `https://tcgcsv.com/tcgplayer/${cfg.category}`;
@@ -94,12 +97,13 @@ export function makeTcgcsvGame(cfg) {
         rarity: ext(p, "Rarity"), image: bigImage(p.imageUrl), url: p.url || `https://www.tcgplayer.com/product/${p.productId}`,
         facts: number ? factsOf(p) : null, prices: byId.get(p.productId) || {},
       };
-    });
+    }).filter((r) => !cfg.sealedOnly || (r.type === "sealed" && !r.rarity)); // unnumbered promo cards have a rarity
   }
 
   /** Every set and product of the game from TCGCSV: { sets, rows }. Two requests a set, 100+ ms apart. */
   async function fetchAll() {
-    const groups = await get("/groups");
+    let groups = await get("/groups");
+    if (!db && cfg.demoGroups) groups = newestFirst(groups).slice(0, cfg.demoGroups);
     const sets = [];
     const rows = [];
     for (const grp of groups) {
@@ -108,12 +112,15 @@ export function makeTcgcsvGame(cfg) {
       await sleep(150);
       const prices = await get(`/${grp.groupId}/prices`).catch(() => []); // a brand-new set can have no prices yet
       const mine = toRows(products, prices);
+      if (cfg.sealedOnly && !mine.length) continue;
       sets.push(toSet(grp, mine));
       rows.push(...mine);
     }
     sets.sort((a, b) => String(b.releaseDate || "").localeCompare(String(a.releaseDate || "")));
     return { sets, rows };
   }
+
+  const newestFirst = (groups) => [...groups].sort((a, b) => String(b.publishedOn || "").localeCompare(String(a.publishedOn || "")));
 
   // The day's point: Normal's market price, and the best foil printing's.
   const pointOf = (prices, date) => {
@@ -128,25 +135,8 @@ export function makeTcgcsvGame(cfg) {
           WITH ORDINALITY AS o(y, m) WHERE y->>'date' <> ${today}) || excluded.history
       ) WITH ORDINALITY AS h(x, n) ORDER BY n DESC LIMIT ${sql.raw(String(HISTORY_DAYS))}) last)`;
 
-  /**
-   * Copy today's prices into swu_product, once a day after TCGCSV updates (around 20:00 UTC). Called every cron run;
-   * returns quickly when there's nothing new. force: run now whatever the time.
-   */
-  async function refresh({ force = false } = {}) {
-    if (!db) return { skipped: "no database" };
-    const [row] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, IMPORT_KEY)).limit(1).catch(() => []);
-    const last = row?.value?.at ? new Date(row.value.at).getTime() : 0;
-    const now = new Date();
-    const hours = (Date.now() - last) / 3600000;
-    // 12+ hours since the last import: check TCGCSV's stamp (one small request) and import if it moved. The old rule
-    // (only after 21:00 UTC, else after 26 hours) skipped the 05:00 UTC run and left a day's prices out (Nov 2026).
-    if (!force && last && hours <= 12) return { skipped: "imported recently" };
-    const stamp = await fetch("https://tcgcsv.com/last-updated.txt", { headers: { "User-Agent": UA }, cache: "no-store" })
-      .then((r) => (r.ok ? r.text() : "")).then((t) => t.trim()).catch(() => "");
-    if (!force && stamp && row?.value?.stamp === stamp) return { skipped: "no new prices yet" };
-
-    const started = Date.now();
-    const { sets, rows } = await fetchAll();
+  /** Save rows to swu_product with today's price point added to their history. */
+  async function upsert(rows, now) {
     const today = now.toISOString().slice(0, 10);
     for (let i = 0; i < rows.length; i += 500) {
       const batch = rows.slice(i, i + 500).map((r) => {
@@ -162,6 +152,92 @@ export function makeTcgcsvGame(cfg) {
         },
       });
     }
+  }
+
+  const DAY_MS = 86400000;
+  /**
+   * The import a few sets at a time (cfg.perRun), for a game with hundreds of sets (Japanese Pokémon: 460+): each cron
+   * run imports the next sets in line, newest first, so one run never takes long. A new round starts when TCGCSV has a
+   * new day's prices and the last round is done. A set with no sealed products (sealedOnly) is looked at again a week
+   * later rather than every round.
+   */
+  async function refreshRolling({ force = false } = {}) {
+    if (!db) return { skipped: "no database" };
+    const [row] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, IMPORT_KEY)).limit(1).catch(() => []);
+    const st = row?.value || {};
+    const empty = { ...(st.empty || {}) };
+    let queue = Array.isArray(st.queue) ? st.queue : [];
+    let roundStamp = st.roundStamp || null;
+    if (!queue.length) {
+      const stamp = await fetch("https://tcgcsv.com/last-updated.txt", { headers: { "User-Agent": UA }, cache: "no-store" })
+        .then((r) => (r.ok ? r.text() : "")).then((t) => t.trim()).catch(() => "");
+      if (!force && stamp && st.stamp === stamp) return { skipped: "no new prices yet" };
+      const groups = await get("/groups");
+      queue = newestFirst(groups).filter((grp) => !(empty[grp.groupId] && Date.now() - Date.parse(empty[grp.groupId]) < 7 * DAY_MS))
+        .map((grp) => ({ groupId: grp.groupId, name: grp.name, abbreviation: grp.abbreviation || null, publishedOn: grp.publishedOn || null }));
+      roundStamp = stamp || new Date().toISOString();
+    }
+    const take = queue.slice(0, cfg.perRun);
+    const rest = queue.slice(cfg.perRun);
+    const now = new Date();
+    const fresh = [];
+    const gone = new Set();
+    let products = 0;
+    for (const grp of take) {
+      await sleep(150);
+      const list = await get(`/${grp.groupId}/products`).catch(() => null);
+      if (!list) continue; // try it next round
+      await sleep(150);
+      const prices = await get(`/${grp.groupId}/prices`).catch(() => []);
+      const mine = toRows(list, prices);
+      if (!mine.length) { empty[grp.groupId] = now.toISOString(); gone.add(String(grp.groupId)); continue; }
+      delete empty[grp.groupId];
+      await upsert(mine, now);
+      fresh.push(toSet(grp, mine));
+      products += mine.length;
+    }
+    const save = async (key, value) => db.insert(schema.appSettings).values({ key, value })
+      .onConflictDoUpdate({ target: schema.appSettings.key, set: { value, updatedAt: new Date() } });
+    const [before] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, SETS_KEY)).limit(1).catch(() => []);
+    const old = before?.value || [];
+    const known = new Set(old.map((s) => s.id));
+    const added = fresh.filter((s) => !known.has(s.id)).map((s) => s.name);
+    const byId = new Map(old.filter((s) => !gone.has(s.id)).map((s) => [s.id, s]));
+    for (const s of fresh) byId.set(s.id, s);
+    const sets = newestFirst([...byId.values()].map((s) => ({ ...s, publishedOn: s.releaseDate }))).map(({ publishedOn, ...s }) => s);
+    if (fresh.length || gone.size) await save(SETS_KEY, sets);
+    const done = !rest.length;
+    await save(IMPORT_KEY, {
+      at: fresh.length ? now.toISOString() : st.at || now.toISOString(), // pages reload their copy when this moves
+      stamp: done ? roundStamp : st.stamp || null, roundStamp: done ? null : roundStamp, queue: rest, empty,
+      sets: sets.length, products: sets.reduce((n, s) => n + (s.sealed || 0), 0),
+    });
+    if (added.length) void log("prices", "info", `New ${cfg.short} sealed in search: ${added.slice(0, 10).join(", ")}${added.length > 10 ? ` and ${added.length - 10} more` : ""}`);
+    if (done) void log("prices", "info", `${cfg.series} prices imported: ${sets.length} sets with sealed products`);
+    return { sets: take.length, products, left: rest.length };
+  }
+
+  /**
+   * Copy today's prices into swu_product, once a day after TCGCSV updates (around 20:00 UTC). Called every cron run;
+   * returns quickly when there's nothing new. force: run now whatever the time.
+   */
+  async function refresh({ force = false } = {}) {
+    if (cfg.perRun) return refreshRolling({ force });
+    if (!db) return { skipped: "no database" };
+    const [row] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, IMPORT_KEY)).limit(1).catch(() => []);
+    const last = row?.value?.at ? new Date(row.value.at).getTime() : 0;
+    const now = new Date();
+    const hours = (Date.now() - last) / 3600000;
+    // 12+ hours since the last import: check TCGCSV's stamp (one small request) and import if it moved. The old rule
+    // (only after 21:00 UTC, else after 26 hours) skipped the 05:00 UTC run and left a day's prices out (Nov 2026).
+    if (!force && last && hours <= 12) return { skipped: "imported recently" };
+    const stamp = await fetch("https://tcgcsv.com/last-updated.txt", { headers: { "User-Agent": UA }, cache: "no-store" })
+      .then((r) => (r.ok ? r.text() : "")).then((t) => t.trim()).catch(() => "");
+    if (!force && stamp && row?.value?.stamp === stamp) return { skipped: "no new prices yet" };
+
+    const started = Date.now();
+    const { sets, rows } = await fetchAll();
+    await upsert(rows, now);
     const at = new Date().toISOString();
     const [before] = await db.select().from(schema.appSettings).where(eq(schema.appSettings.key, SETS_KEY)).limit(1).catch(() => []);
     const known = new Set((before?.value || []).map((s) => s.name));
@@ -246,7 +322,7 @@ export function makeTcgcsvGame(cfg) {
     const set = setOf(cat, r.groupId);
     const base = {
       id: r.productId, type: r.type, name: r.name, setName: set?.name || cfg.setPrefix.replace(/:\s*$/, ""), setId: String(r.groupId),
-      number: r.number || null, rarity: r.rarity || null, language: "english", image: r.image || null, tcgplayerUrl: r.url,
+      number: r.number || null, rarity: r.rarity || null, language: cfg.language || "english", image: r.image || null, tcgplayerUrl: r.url,
       graded: {}, recentSales: [],
       // Which game (any TCGCSV game), and its own facts under its key (p.swu, p.lorcana).
       tcg: { game: cfg.key, series: cfg.series, short: cfg.short },
@@ -379,5 +455,5 @@ export function makeTcgcsvGame(cfg) {
     return row?.value || null;
   }
 
-  return { key: cfg.key, series: cfg.series, short: cfg.short, setPrefix: cfg.setPrefix, isId, refresh, prefetch, product, sets, setByName, setCards, asks, search, checkSearch, importStatus };
+  return { key: cfg.key, listed: cfg.listed !== false, language: cfg.language || "english", series: cfg.series, short: cfg.short, setPrefix: cfg.setPrefix, isId, refresh, prefetch, product, sets, setByName, setCards, asks, search, checkSearch, importStatus };
 }

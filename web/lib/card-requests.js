@@ -1,6 +1,6 @@
 import "server-only";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { findCard, getProduct, searchProducts } from "@/lib/catalog";
+import { expandSealed, findCard, getProduct, searchProducts } from "@/lib/catalog";
 import { db, schema } from "@/lib/db";
 import { log } from "@/lib/log";
 import { addFromPage, addFromTcgplayer, existingFor, readCardPage, reviewReason, searchMemberCards } from "@/lib/member-cards";
@@ -9,6 +9,7 @@ import { asksForTopps, searchTopps } from "@/lib/topps";
 import { asksForSwu, searchSwu } from "@/lib/swu";
 import { lorcana } from "@/lib/lorcana";
 import { mergeOtherGames } from "@/lib/search-rank";
+import { japaneseSealed } from "@/lib/japanese-sealed";
 import { parseTcgplayerInput } from "@/lib/watches";
 
 // "Can't find a card? Request it." Members send what they searched for and a link to the card.
@@ -178,13 +179,15 @@ export async function searchWithRequests(q) {
   const wantSwu = await asksForSwu(q);
   const wantLorcana = !wantSwu && (await lorcana.asks(q));
   const wantOther = wantSwu || wantLorcana;
-  const [learned, members, found, topps, swu, lcr] = await Promise.all([
+  const [learned, members, found, topps, swu, lcr, jpSealed] = await Promise.all([
     aliasMatches(q).then((rows) => Promise.all(rows.map((r) => getProduct(r.productId, { language: r.language }).catch(() => null)))),
     searchMemberCards(q, 5, { loose: true }),
     wantTopps || wantOther ? Promise.resolve([]) : searchProducts(q),
     wantOther ? Promise.resolve([]) : searchTopps(q, wantTopps ? 24 : 6).catch(() => []),
     wantLorcana ? Promise.resolve([]) : searchSwu(q, wantSwu ? 24 : 8).catch(() => []),
     wantSwu ? Promise.resolve([]) : lorcana.search(q, wantLorcana ? 24 : 8).catch(() => []),
+    // Japanese sealed (lib/japanese-sealed.js; "etb", "bb" spelled out like the Pokémon sealed search)
+    wantOther ? Promise.resolve([]) : japaneseSealed.search(expandSealed(q), 8).catch(() => []),
   ]);
   // Member-added cards (Korean, Chinese, ...) only match when every word of the search is in them, so they're precise.
   // They come first when the search names their language ("piplup korean"), and otherwise right after the cards whose
@@ -199,9 +202,10 @@ export async function searchWithRequests(q) {
       : [...ahead, ...members];
   // Star Wars: Unlimited and Lorcana cards (lib/tcgcsv.js) come first when the search asks for that game (names it, one
   // of its sets or set codes). Otherwise each goes where its match puts it among the Pokémon results (lib/search-rank.js):
-  // a card typed out by name and number comes before loose Pokémon matches. Topps only when few matched.
+  // a card typed out by name and number comes before loose Pokémon matches. Japanese sealed products the same way
+  // ("aura seeker booster box"). Topps only when few matched.
   const all = wantSwu ? [...swu, ...regular] : wantLorcana ? [...lcr, ...regular] : wantTopps ? [...topps, ...regular]
-    : [...mergeOtherGames(q, regular, [...swu, ...lcr]), ...(regular.length < 4 ? topps : [])];
+    : [...mergeOtherGames(expandSealed(q), regular, [...swu, ...lcr, ...jpSealed]), ...(regular.length < 4 ? topps : [])];
   const seen = new Set();
   return all.filter((p) => {
     const k = `${p.id}:${p.language || "english"}`;

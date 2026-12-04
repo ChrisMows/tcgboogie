@@ -244,6 +244,8 @@ function eraPromos(all, setName) {
 async function setsFor(opening) {
   const none = { names: [], promoSet: null, sealed: null };
   if (!opening?.sealedProductId) return none;
+  // Japanese sealed (lib/japanese-sealed.js): the Japanese sets' cards aren't listed by set, so the cards come from "Search every set".
+  if (String(opening.sealedProductId).startsWith("pkj-")) return none;
   let sealed;
   try {
     sealed = await getProduct(opening.sealedProductId, { cachedOnly: true, anyAge: true });

@@ -8,7 +8,7 @@
 // result is scored on how well it matches what was typed, and a better match wins whatever its game.
 
 const STOP = new Set(["card", "cards", "the", "of", "a", "and", "star", "wars", "swu", "unlimited", "disney", "lorcana", "pokemon",
-  "foil", "holo", "normal", "english", "eng", "tcg"]);
+  "foil", "holo", "normal", "english", "eng", "tcg", "japanese", "japan", "jp", "jpn"]);
 
 const plain = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const unzero = (n) => n.replace(/^0+(?=\d)/, "");

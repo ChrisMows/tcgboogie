@@ -277,7 +277,7 @@ export default async function CardPage({ params, searchParams }) {
     <>
       <div className="crumbs">
         <Link href="/app/collection">Collection</Link> /{" "}
-        {p.setName && language !== "japanese" ? <><Link href={`/app/collection/sets/${encodeURIComponent(p.setName)}`}>{setLabel(p.setName).name}</Link> / </> : null}
+        {p.setName && language !== "japanese" && p.language !== "japanese" ? <><Link href={`/app/collection/sets/${encodeURIComponent(p.setName)}`}>{setLabel(p.setName).name}</Link> / </> : null}
         {p.name.replace(/\s*\(.*\)$/, "")}
       </div>
 
@@ -287,7 +287,7 @@ export default async function CardPage({ params, searchParams }) {
           <h1>{titleName} <CopyButton text={copyText} label="Copy card name, number and set" /></h1>
           <div className="card-sub">
             {titleVariant && <span>{titleVariant}</span>}
-            {p.setName && <span className="card-sub-set">{language === "japanese" ? p.setName : <Link href={`/app/collection/sets/${encodeURIComponent(p.setName)}`}>{setLabel(p.setName).name}</Link>}</span>}
+            {p.setName && <span className="card-sub-set">{language === "japanese" || p.language === "japanese" ? p.setName : <Link href={`/app/collection/sets/${encodeURIComponent(p.setName)}`}>{setLabel(p.setName).name}</Link>}</span>}
             {p.number && <span>#{p.number}</span>}
             {details.map((d) => <span key={d} className="muted">{d}</span>)}
           </div>

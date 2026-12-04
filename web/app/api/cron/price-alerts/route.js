@@ -14,6 +14,7 @@ import { linkPricedMemberCards } from "@/lib/member-links";
 import { checkStuckValues } from "@/lib/stuck-values";
 import { refreshSwu } from "@/lib/swu";
 import { lorcana } from "@/lib/lorcana";
+import { japaneseSealed } from "@/lib/japanese-sealed";
 import { syncMeta } from "@/lib/meta";
 
 // Called on a schedule (Hostinger cron job) to check every price alert and send the ones that hit.
@@ -55,6 +56,11 @@ async function handle(req) {
     }
     summary.swu = swu;
     summary.lorcana = lcr;
+    // Japanese sealed prices (lib/japanese-sealed.js): the next 15 sets every run (~10-15 s), a full round about once a day.
+    try { summary.japaneseSealed = await japaneseSealed.refresh(); } catch (e) {
+      summary.japaneseSealed = { error: e.message };
+      await log("prices", "warn", `Japanese sealed price import failed: ${e.message}`);
+    }
     // Sealed price history (ours), before sell-high so today's moves count.
     try { summary.sealed = await recordSealedPrices(); } catch (e) {
       await log("prices", "warn", `Sealed price recording failed: ${e.message}`);
