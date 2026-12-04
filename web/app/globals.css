@@ -3350,8 +3350,12 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .set-fact-split .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
 .set-fact-split .dot.main { background: var(--accent); }
 .set-fact-split .dot.secret { background: #c792ff; }
-.set-fact-bar { display: block; height: 6px; border-radius: 3px; background: #c792ff; overflow: hidden; margin-top: 4px; }
-.set-fact-bar i { display: block; height: 100%; background: var(--accent); }
+.set-fact-split .dot.other { background: #5ec8f2; }
+.set-fact-bar { display: flex; height: 6px; border-radius: 3px; background: var(--panel-3); overflow: hidden; margin-top: 4px; }
+.set-fact-bar i { display: block; height: 100%; }
+.set-fact-bar i.main { background: var(--accent); }
+.set-fact-bar i.secret { background: #c792ff; }
+.set-fact-bar i.other { background: #5ec8f2; }
 .set-kinds { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 .set-kinds li > a, .set-kinds li { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: 11px; line-height: 1.2; }
 .set-kinds li > a { color: inherit; width: 100%; padding: 6px 2px; border-radius: 8px; }

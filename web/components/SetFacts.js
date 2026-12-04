@@ -16,6 +16,7 @@ const ICONS = {
   battle: <svg {...I}><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="M9 12l2 2 4-4" /></svg>,
   deck: <svg {...I}><rect x="7" y="4" width="12" height="16" rx="1.5" /><path d="M5 6.5v12A1.5 1.5 0 0 0 6.5 20" /><path d="M3 9v9.5A1.5 1.5 0 0 0 4.5 20" /></svg>,
   upc: <svg {...I}><path d="M6 4h12l3 5-9 11L3 9z" /><path d="M3 9h18M9 4l3 5 3-5M12 9v11" /></svg>,
+  spc: <svg {...I}><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z" /><path d="M12 8.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" /></svg>,
   gift: <svg {...I}><rect x="3" y="9" width="18" height="11" rx="1" /><path d="M3 9h18M12 9v11" /><path d="M12 9c-2-4-6-4-6-2s4 2 6 2c2 0 6 0 6-2s-4-2-6 2" /></svg>,
 };
 
@@ -28,6 +29,7 @@ const KINDS = [
   { key: "pack", label: "Booster Pack", icon: "pack", re: /booster pack|sleeved booster|\bpack$/i },
   { key: "battle", label: "Build & Battle", icon: "battle", re: /build (&|and) battle|prerelease/i },
   { key: "tin", label: "Tin", icon: "tin", re: /\btins?\b/i, only: "pokemon" },
+  { key: "spc", label: "Super-Premium", icon: "spc", re: /super[- ]?premium/i, only: "pokemon" },
   { key: "upc", label: "Ultra-Premium", icon: "upc", re: /ultra[- ]?premium/i, only: "pokemon" },
   { key: "collection", label: "Collection", icon: "collection", re: /collection|premium|box\b/i, only: "pokemon" },
   { key: "deck", label: "Decks", icon: "deck", re: /starter|\bdecks?\b/i },
@@ -51,8 +53,9 @@ export function productKinds(sealed, game = "pokemon") {
 }
 
 /**
- * Main-set and secret counts from the cards' numbers ("199/165": past the printed 165, a secret rare). The printed total
- * is the most common number after the slash; cards without one (Hyperspace, Enchanted...) count as specials.
+ * Card counts from the cards' numbers: the main set (each number up to the printed total once), secret rares (each number
+ * past it once: "199/165") and the rest, other versions of those numbers (Poké Ball and Master Ball patterns, stamps) or
+ * cards with no printed total (Star Wars Hyperspace "315"). The printed total is the most common number after the slash.
  */
 export function cardCounts(cards, set) {
   const list = cards || [];
@@ -62,16 +65,16 @@ export function cardCounts(cards, set) {
     const tally = new Map();
     for (const m of withTotal) tally.set(Number(m[2]), (tally.get(Number(m[2])) || 0) + 1);
     const printed = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
-    // Distinct numbers 1..printed (a number sold as two products, a promo stamp or a variant, counts once).
-    const seen = new Set();
-    nums.forEach((m) => { if (m && Number(m[2]) === printed && Number(m[1]) <= printed) seen.add(Number(m[1])); });
-    const main = seen.size;
-    return { total: list.length, main, secret: list.length - main, printed };
+    const inSet = new Set();
+    const past = new Set();
+    nums.forEach((m) => { if (m && Number(m[2]) === printed) (Number(m[1]) <= printed ? inSet : past).add(Number(m[1])); });
+    const main = inSet.size, secret = past.size;
+    return { total: list.length, main, secret, other: list.length - main - secret, printed };
   }
   const total = list.length || set?.total || null;
   const printed = set?.printedTotal || null;
   if (!total) return null;
-  return { total, main: printed && printed <= total ? printed : total, secret: printed && total > printed ? total - printed : 0, printed };
+  return { total, main: printed && printed <= total ? printed : total, secret: printed && total > printed ? total - printed : 0, other: 0, printed };
 }
 
 const fmtDate = (d) => new Date(`${String(d).slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -86,10 +89,10 @@ function ago(d) {
 
 /**
  * set: { releaseDate, total, printedTotal }; cards: the set's cards (or null when not loaded); sealed: its sealed
- * products (or null); game: "pokemon" or "tcg" (Star Wars, Lorcana); secretLabel: what cards past the printed total
- * are called; sealedHref: where the product icons go (the sealed list further down).
+ * products (or null); game: "pokemon" or "tcg" (Star Wars, Lorcana); otherLabel: what the other versions are called
+ * (Pokémon: variants; Star Wars, Lorcana: special versions); sealedHref: where the product icons go (the sealed list further down).
  */
-export default function SetFacts({ set, cards, sealed, game = "pokemon", secretLabel = "Secret rares", sealedHref = "#sealed" }) {
+export default function SetFacts({ set, cards, sealed, game = "pokemon", otherLabel = "Variants", sealedHref = "#sealed" }) {
   const counts = cardCounts(cards, set);
   const kinds = sealed ? productKinds(sealed, game) : null;
   const released = set?.releaseDate ? String(set.releaseDate).slice(0, 10) : null;
@@ -109,9 +112,16 @@ export default function SetFacts({ set, cards, sealed, game = "pokemon", secretL
           <b>{counts.total}</b>
           <span className="set-fact-split">
             <span><i className="dot main" />{counts.main} main set</span>
-            {counts.secret > 0 && <span><i className="dot secret" />{counts.secret} {secretLabel.toLowerCase()}</span>}
+            {counts.secret > 0 && <span><i className="dot secret" />{counts.secret} secret {counts.secret === 1 ? "rare" : "rares"}</span>}
+            {counts.other > 0 && <span title="Other versions of the set's numbers: Poké Ball and Master Ball patterns, stamps, Hyperspace and Showcase..."><i className="dot other" />{counts.other} {otherLabel.toLowerCase()}</span>}
           </span>
-          {counts.secret > 0 && <span className="set-fact-bar" aria-hidden="true"><i style={{ width: `${(counts.main / counts.total) * 100}%` }} /></span>}
+          {counts.secret + counts.other > 0 && (
+            <span className="set-fact-bar" aria-hidden="true">
+              <i className="main" style={{ width: `${(counts.main / counts.total) * 100}%` }} />
+              <i className="secret" style={{ width: `${(counts.secret / counts.total) * 100}%` }} />
+              <i className="other" style={{ width: `${(counts.other / counts.total) * 100}%` }} />
+            </span>
+          )}
         </div>
       )}
       {kinds && (

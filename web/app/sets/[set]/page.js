@@ -80,7 +80,7 @@ export default async function PublicSet({ params, searchParams }) {
         )}
       </div>
 
-      {!topps && <SetFacts set={set} cards={cards} sealed={sealed} game={tcg ? "tcg" : "pokemon"} secretLabel={tcg ? "Special versions" : "Secret rares"} />}
+      {!topps && <SetFacts set={set} cards={cards} sealed={sealed} game={tcg ? "tcg" : "pokemon"} otherLabel={tcg ? "Special versions" : "Variants"} />}
 
       {busy ? <div className="notice warn">{SLOW_DOWN}</div>
         : cards === null ? <div className="notice warn">This set didn&apos;t load from the price service. Please try again in a minute.</div>
