@@ -3340,3 +3340,32 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
   .pulls-pub-card b { font-size: 14px; }
   .pulls-pub-stats span { padding: 10px 20px; }
 }
+
+/* Set facts (components/SetFacts.js): release date, card counts and the kinds of sealed product, at the top of a set's page. */
+.set-facts { display: grid; grid-template-columns: minmax(150px, 0.8fr) minmax(190px, 1fr) minmax(300px, 2.4fr); gap: 12px; margin: 4px 0 18px; }
+.set-fact { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); min-width: 0; }
+.set-fact > b { font-size: 20px; line-height: 1.2; }
+.set-fact-label { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.set-fact-split { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--muted); }
+.set-fact-split .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.set-fact-split .dot.main { background: var(--accent); }
+.set-fact-split .dot.secret { background: #c792ff; }
+.set-fact-bar { display: block; height: 6px; border-radius: 3px; background: #c792ff; overflow: hidden; margin-top: 4px; }
+.set-fact-bar i { display: block; height: 100%; background: var(--accent); }
+.set-kinds { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+.set-kinds li > a, .set-kinds li { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; font-size: 11px; line-height: 1.2; }
+.set-kinds li > a { color: inherit; width: 100%; padding: 6px 2px; border-radius: 8px; }
+.set-kinds li > a:hover { background: var(--accent-soft); text-decoration: none; }
+.set-kinds li.on { color: var(--accent); }
+.set-kinds li.on span { color: var(--text); }
+.set-kinds li.off { color: var(--faint); opacity: 0.4; padding: 6px 2px; }
+@media (max-width: 860px) {
+  .set-facts { grid-template-columns: 1fr 1fr; }
+  .set-fact-products { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .set-fact { padding: 12px; }
+  .set-fact > b { font-size: 17px; }
+  .set-kinds { grid-template-columns: repeat(4, 1fr); }
+  .set-kinds svg { width: 22px; height: 22px; }
+}

@@ -11,6 +11,7 @@ import { toppsSetByName, toppsSetCards } from "@/lib/topps";
 import { tcgGameOfSet, tcgSetByName } from "@/lib/tcg-games";
 import SortPicker from "@/components/SortPicker";
 import SetSealed from "@/components/SetSealed";
+import SetFacts from "@/components/SetFacts";
 import { setSealedPriced } from "@/lib/sealed-contents";
 import { readSort, shortName, sortSetCards } from "@/lib/set-sort";
 
@@ -58,7 +59,6 @@ export default async function PublicSet({ params, searchParams }) {
   }
   const { name: label, code: pokemonCode } = setLabel(name);
   const code = tcg ? tcg.code : pokemonCode;
-  const released = set.releaseDate ? new Date(`${String(set.releaseDate).slice(0, 10)}T12:00:00`).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : null;
   const total = (cards || []).reduce((s, c) => s + (nmPrice(c) ?? 0), 0);
   const cardHref = (id) => (user ? `/app/cards/${id}` : `/login?next=${encodeURIComponent(`/app/cards/${id}`)}`);
   const top = (cards || []).filter((c) => nmPrice(c)).sort((a, b) => nmPrice(b) - nmPrice(a)).slice(0, 3);
@@ -71,7 +71,7 @@ export default async function PublicSet({ params, searchParams }) {
         <div>
           <div className="crumbs"><Link href="/sets">All sets</Link> / {label}</div>
           <h1>{label}</h1>
-          <p>{topps ? `Topps Pokémon cards, ${topps.year} · not part of the Pokémon TCG` : [code, tcg ? tcg.series : `${eraOf(set)} era`, released ? `Released ${released}` : null].filter(Boolean).join(" · ")}</p>
+          <p>{topps ? `Topps Pokémon cards, ${topps.year} · not part of the Pokémon TCG` : [code, tcg ? tcg.series : `${eraOf(set)} era`].filter(Boolean).join(" · ")}</p>
         </div>
         {user ? (
           <Link href={`/app/collection/sets/${encodeURIComponent(name)}`} className="btn primary">Track this set in your collection →</Link>
@@ -79,6 +79,8 @@ export default async function PublicSet({ params, searchParams }) {
           <Link href={`/login?mode=signup&next=${encodeURIComponent(`/app/collection/sets/${encodeURIComponent(name)}`)}`} className="btn primary">Track this set free →</Link>
         )}
       </div>
+
+      {!topps && <SetFacts set={set} cards={cards} sealed={sealed} game={tcg ? "tcg" : "pokemon"} secretLabel={tcg ? "Special versions" : "Secret rares"} />}
 
       {busy ? <div className="notice warn">{SLOW_DOWN}</div>
         : cards === null ? <div className="notice warn">This set didn&apos;t load from the price service. Please try again in a minute.</div>
@@ -89,7 +91,6 @@ export default async function PublicSet({ params, searchParams }) {
           ) : (
             <>
               <div className="stats">
-                <div className="stat"><b>{cards.length}</b><span>{cards.length === 1 ? "card" : "cards"} in this set</span></div>
                 <div className="stat"><b>{money(total)}</b><span>for one of every card in Near Mint</span></div>
                 {top[0] && <div className="stat"><b>{cardMoney(nmPrice(top[0]))}</b><span>top card: {shortName(top[0].name)}</span></div>}
               </div>

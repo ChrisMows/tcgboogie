@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import SetGrid from "@/components/SetGrid";
 import CardRequest from "@/components/CardRequest";
 import SetSealed from "@/components/SetSealed";
+import SetFacts from "@/components/SetFacts";
 import { setSealedPriced } from "@/lib/sealed-contents";
 import { memberCardsInSet } from "@/lib/member-cards";
 import { toppsSetByName, toppsSetCards } from "@/lib/topps";
@@ -56,9 +57,11 @@ export default async function SetPage({ params, searchParams }) {
         <div>
           <div className="crumbs"><Link href="/app/collection">Collection</Link> / <Link href="/app/collection/sets">Sets</Link> / {setLabel(name).name}</div>
           <h1>{setLabel(name).name}</h1>
-          <p>{topps ? `Topps Pokémon cards, ${topps.year} · not part of the Pokémon TCG` : tcg ? [tcg.code, tcg.series, tcg.releaseDate ? `Released ${new Date(`${tcg.releaseDate}T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}` : null].filter(Boolean).join(" · ") : [setLabel(name).code, eraOf(set) + " era", set?.releaseDate ? `Released ${new Date(`${set.releaseDate.slice(0, 10)}T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })}` : null].filter(Boolean).join(" · ") || "Tap a card to add it to your collection."}</p>
+          <p>{topps ? `Topps Pokémon cards, ${topps.year} · not part of the Pokémon TCG` : tcg ? [tcg.code, tcg.series].filter(Boolean).join(" · ") : [setLabel(name).code, eraOf(set) + " era"].filter(Boolean).join(" · ") || "Tap a card to add it to your collection."}</p>
         </div>
       </div>
+
+      {!topps && <SetFacts set={set} cards={cards} sealed={sealed} game={tcg ? "tcg" : "pokemon"} secretLabel={tcg ? "Special versions" : "Secret rares"} />}
 
       {cards === null ? (
         <div className="notice warn">This set didn&apos;t load from the price service. Please try again in a minute.</div>
