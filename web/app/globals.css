@@ -3259,6 +3259,13 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .pull-remove { color: var(--muted); }
 .pull-share-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .pull-share-head p { margin: 2px 0 0; }
+.pull-collect-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); }
+.pull-collect-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pull-card { position: relative; }
+.pull-card.picking { cursor: pointer; }
+.pull-card.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pull-pick { position: absolute; top: 8px; left: 8px; width: 22px; height: 22px; margin: 0; z-index: 1; accent-color: var(--accent); cursor: pointer; }
+.pull-share { margin-bottom: 14px; }
 .pull-delete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; }
 @media (max-width: 600px) {
   .pull-opening { gap: 12px; padding: 12px; }

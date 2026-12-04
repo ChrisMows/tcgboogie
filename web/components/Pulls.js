@@ -7,7 +7,7 @@ import ShareLink from "@/components/ShareLink";
 import { useToast } from "@/components/Toast";
 import { searchCatalog } from "@/app/app/collection/actions";
 import {
-  addPullAction, changePullQuantity, pullSetCards, collectPullAction, createOpeningAction, removePullAction, shareOpening, updateOpeningAction,
+  addPullAction, changePullQuantity, pullSetCards, collectPullAction, collectPullsAction, createOpeningAction, removePullAction, shareOpening, updateOpeningAction,
 } from "@/app/app/pulls/actions";
 import { cardMoney, money, nmPrice } from "@/lib/collection";
 import { setLabel } from "@/lib/sets";
@@ -294,8 +294,26 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
   );
 }
 
-/** The cards pulled, biggest value first: quantity, add to collection, remove. */
+/**
+ * The cards pulled, biggest value first: quantity, add to collection, remove. Nothing goes in the collection unless the
+ * member asks: one card ("+ Collection"), every card not there yet ("Add all"), or the ones they tick ("Select cards").
+ */
 export function PulledCards({ cards }) {
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState(() => new Set());
+  const outside = cards.filter((c) => !c.inCollection);
+  const copies = (list) => list.reduce((n, c) => n + c.quantity, 0);
+  const toggle = (id) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const stopPicking = () => { setPicking(false); setPicked(new Set()); };
+  const addMany = (list) => {
+    if (!list.length) return;
+    run(async () => {
+      const res = await collectPullsAction(list.map((c) => c.id));
+      stopPicking();
+      if (res.failed) return { ok: false, error: `${res.added} added; ${res.failed} didn't add. Please try those again in a minute.` };
+      return res;
+    }, `Added ${copies(list)} card${copies(list) === 1 ? "" : "s"} to your collection`);
+  };
   const router = useRouter();
   const [pending, start] = useTransition();
   const [toast, show] = useToast();
@@ -306,11 +324,45 @@ export function PulledCards({ cards }) {
     router.refresh();
   });
   if (!cards.length) return <p className="muted pull-empty">No cards yet. Search above and tap each hit you pulled.</p>;
+  const chosen = outside.filter((c) => picked.has(c.id));
   return (
     <>
+      {outside.length > 0 && (
+        <div className="pull-collect-bar">
+          {picking ? (
+            <>
+              <span className="small">{chosen.length ? `${chosen.length} selected` : "Tick the cards to add to your collection."}</span>
+              <span className="pull-collect-btns">
+                <button type="button" className="btn sm" disabled={pending} onClick={() => setPicked(new Set(chosen.length === outside.length ? [] : outside.map((c) => c.id)))}>
+                  {chosen.length === outside.length ? "Clear" : "Select all"}
+                </button>
+                <button type="button" className="btn sm primary" disabled={pending || !chosen.length} onClick={() => addMany(chosen)}>
+                  {pending ? "Adding…" : `Add selected${chosen.length ? ` (${copies(chosen)})` : ""}`}
+                </button>
+                <button type="button" className="link-btn small" disabled={pending} onClick={stopPicking}>Cancel</button>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="small muted">{outside.length === cards.length ? "None of these are in your collection." : `${outside.length} not in your collection yet.`}</span>
+              <span className="pull-collect-btns">
+                <button type="button" className="btn sm" disabled={pending}
+                  onClick={() => { if (confirm(`Add ${copies(outside)} card${copies(outside) === 1 ? "" : "s"} to your collection as raw Near Mint?`)) addMany(outside); }}>
+                  Add all to collection
+                </button>
+                <button type="button" className="btn sm" disabled={pending} onClick={() => setPicking(true)}>Select cards</button>
+              </span>
+            </>
+          )}
+        </div>
+      )}
       <ul className="pull-cards">
         {cards.map((c) => (
-          <li key={c.id} className="pull-card">
+          <li key={c.id} className={`pull-card${picking && !c.inCollection ? " picking" : ""}${picked.has(c.id) && !c.inCollection ? " picked" : ""}`}
+            onClick={picking && !c.inCollection ? (e) => { if (!e.target.closest("a, button, input")) toggle(c.id); } : undefined}>
+            {picking && !c.inCollection && (
+              <input type="checkbox" className="pull-pick" aria-label={`Select ${c.name}`} checked={picked.has(c.id)} onChange={() => toggle(c.id)} />
+            )}
             <a href={`/app/cards/${c.productId}`} className="pull-card-art"><CardThumb item={c} width={120} /></a>
             <div className="pull-card-info">
               <b>{c.name}</b>

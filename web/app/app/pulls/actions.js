@@ -118,6 +118,24 @@ export async function collectPullAction(cardId) {
   return ok ? { ok: true } : { ok: false, error: "That didn't add. Please try again in a minute." };
 }
 
+/**
+ * "Add all" or "Add selected": put several pulled cards' copies in the collection (raw Near Mint), one at a time.
+ * Only the member's own cards that aren't in the collection yet; returns { ok, added, failed }.
+ */
+export async function collectPullsAction(cardIds) {
+  const user = await requireUser("/app/pulls");
+  const ids = [...new Set((Array.isArray(cardIds) ? cardIds : []).map(Number).filter(Number.isInteger))].slice(0, 200);
+  let added = 0, failed = 0, sessionId = null;
+  for (const id of ids) {
+    const card = await getPull(user.id, id);
+    if (!card || card.inCollection) continue;
+    sessionId = card.sessionId;
+    if (await collect(user.id, card.id)) added += 1; else failed += 1;
+  }
+  refresh(sessionId);
+  return { ok: failed === 0, added, failed };
+}
+
 /** One more or one fewer copy of a pulled card (never below 1: remove takes it out). */
 export async function changePullQuantity(cardId, delta) {
   const user = await requireUser("/app/pulls");

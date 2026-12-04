@@ -54,6 +54,8 @@ export default async function OpeningPage({ params, searchParams }) {
         </div>
       </OpeningDetails>
 
+      <OpeningShare id={opening.id} url={opening.shareToken ? `${SITE}/pulls/${opening.shareToken}` : null} />
+
       <div className="pull-stats">
         <span><b>{t.cards}</b> card{t.cards === 1 ? "" : "s"} pulled</span>
         <span><b>{money(t.value)}</b> total value</span>
@@ -69,8 +71,6 @@ export default async function OpeningPage({ params, searchParams }) {
         <h2>Your pulls</h2>
         <PulledCards cards={cards} />
       </section>
-
-      <OpeningShare id={opening.id} url={opening.shareToken ? `${SITE}/pulls/${opening.shareToken}` : null} />
 
       <DeleteOpening id={opening.id} action={deleteOpeningAction} />
     </>
