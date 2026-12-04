@@ -29,13 +29,14 @@ const BOTTOM = [
 ];
 
 // Phones: Profile last (Settings is in the profile-picture menu at the top, and in Profile). The paid features share one
-// Premium button that opens a menu (PREMIUM below), so Sets fits as its own tab and the bar stays at six (seven for admins).
+// Premium button that opens a menu (PREMIUM below), so Sets and Pulls fit as their own tabs: seven (eight for admins).
 const SETS = SETS_PAGE;
 const TABS = [
   { href: "/app/home", label: "Home", icon: "⌂", isOn: (p) => p.startsWith("/app/home") },
   { href: "/app/collection", label: "Collection", icon: "▦", isOn: (p) => inCollection(p) && !p.startsWith(SETS) },
   { href: SETS, label: "Sets", icon: "🗂", isOn: (p) => p.startsWith(SETS) },
   { href: PHOTO, label: "Scan", icon: "📷", isOn: (p) => p.startsWith(PHOTO) },
+  { href: "/app/pulls", label: "Pulls", icon: "🎴", isOn: (p) => p.startsWith("/app/pulls") },
   { premium: true, label: "Premium", icon: "💎" },
   { href: "/app/admin", label: "Admin", icon: "🛡", isOn: (p) => p.startsWith("/app/admin") || p.startsWith("/app/logs"), adminOnly: true },
   { href: "/app/profile", label: "Profile", icon: "👤", isOn: (p) => p.startsWith("/app/profile") },
@@ -50,7 +51,6 @@ const PREMIUM = [
     lock: (a) => (a.gradeFlip ? null : "🔒 Ultra") },
   // Free for everyone (Admin → Features can change that); it lives here because the phone bar has no room for a tab.
   { href: "/app/decks", label: "Decks", icon: "🃏", note: "Top tournament decks and what you own of them", lock: () => null },
-  { href: "/app/pulls", label: "Pulls", icon: "🎴", note: "Log what you pull from each opening and share it", lock: () => null },
 ];
 const inPremium = (p) => PREMIUM.some((f) => p.startsWith(f.href));
 

@@ -1458,11 +1458,14 @@ details.era > .set-grid { margin-bottom: 14px; }
   .info-tip-pop, .fs-pop { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
 }
 @media (max-width: 600px) { .side .tabbar > a, .side .tabbar > a.on { background: none; padding: 4px 2px; } }
-/* Seven tabs (admins: Admin as well as Profile): slimmer labels and icon pills so "Collection" still fits. */
+/* Seven tabs (eight for admins: Admin as well as Profile): slimmer labels and icon pills so "Collection" still fits. */
 @media (max-width: 420px) {
   .side .tabbar:has(> :nth-child(7 of a, button)) { padding-left: 0; padding-right: 0; }
   .tabbar:has(> :nth-child(7 of a, button)) > :is(a, button) { font-size: 10px; letter-spacing: -0.02em; padding: 4px 0; }
   .tabbar:has(> :nth-child(7 of a, button)) .tabbar-icon { padding: 4px 9px; }
+  /* Eight (admins): tighter still. */
+  .tabbar:has(> :nth-child(8 of a, button)) > :is(a, button) { font-size: 9.5px; letter-spacing: -0.03em; }
+  .tabbar:has(> :nth-child(8 of a, button)) .tabbar-icon { padding: 4px 6px; }
 }
 /* Phones: the Premium tab, a button that opens the paid features in a sheet above the bar (components/SideNav.js) */
 @media (max-width: 600px) {
