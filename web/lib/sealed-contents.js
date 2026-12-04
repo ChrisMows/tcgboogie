@@ -2,6 +2,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { matchPromos, promoNames } from "@/lib/sealed-promos";
+import { allWords, setsInSearch, withWords } from "@/lib/search-words";
 import { setLabel } from "@/lib/sets";
 
 // The promo cards a sealed product comes with, read from its TCGplayer listing. TCGCSV (tcgcsv.com) keeps a free daily
@@ -18,6 +19,7 @@ const fresh = (v) => v && Array.isArray(v.ids) && (v.complete || Date.now() - v.
 const GROUPS_MS = DAY;
 
 const mem = globalThis.__tcgSealedPromos ?? (globalThis.__tcgSealedPromos = { groups: null, groupsAt: 0, products: new Map() });
+mem.groupProducts ||= new Map(); // groupId -> { at, list }: a set's TCGCSV products, kept a day
 
 async function csv(path) {
   await new Promise((w) => setTimeout(w, 120)); // TCGCSV asks for a pause between requests
@@ -32,6 +34,16 @@ async function groupId(name) {
     mem.groupsAt = Date.now();
   }
   return mem.groups.get(String(name || "").toLowerCase()) ?? null;
+}
+
+/** A set's products on TCGCSV (cards and sealed), kept in memory for a day. */
+async function groupProducts(g) {
+  const hit = mem.groupProducts.get(g);
+  if (hit && Date.now() - hit.at < GROUPS_MS) return hit.list;
+  const list = await csv(`/${g}/products`);
+  mem.groupProducts.set(g, { at: Date.now(), list });
+  if (mem.groupProducts.size > 40) mem.groupProducts.delete(mem.groupProducts.keys().next().value);
+  return list;
 }
 
 const extra = (p, key) => p.extendedData?.find((e) => e.name === key)?.value ?? null;
@@ -70,7 +82,7 @@ export async function promosInSealed(sealed, promoSet) {
   try {
     const g = await groupId(sealed.setName);
     if (!g) return null;
-    const product = (await csv(`/${g}/products`)).find((p) => String(p.productId) === id);
+    const product = (await groupProducts(g)).find((p) => String(p.productId) === id);
     if (!product) return null;
     const names = promoNames(extra(product, "Description") || extra(product, "CardText") || "");
     let ids = [];
@@ -78,7 +90,7 @@ export async function promosInSealed(sealed, promoSet) {
     if (names.length) {
       const pg = await groupId(promoSet);
       if (!pg) return null;
-      const promos = (await csv(`/${pg}/products`)).filter((p) => extra(p, "Number"))
+      const promos = (await groupProducts(pg)).filter((p) => extra(p, "Number"))
         .map((p) => ({ id: String(p.productId), name: p.name, number: extra(p, "Number") }));
       const opts = { setName: setLabel(sealed.setName).name, sealedId: id, productName: product.name };
       ids = matchPromos(names, promos, opts);
@@ -90,4 +102,66 @@ export async function promosInSealed(sealed, promoSet) {
   } catch {
     return null;
   }
+}
+
+// --- Sealed products straight from TCGplayer's listings ---
+// The price service can be slow to add a new release's sealed products, and its set lists stop at 50 (a set like
+// 30th Celebration has more). "What did you open?" also offers the set's sealed products from TCGCSV, so a member can
+// always pick the box they opened. Same IDs as the catalog.
+
+const bigImage = (url) => (url ? String(url).replace(/_200w\.jpg$/, "_in_400x400.jpg") : null);
+// Words that name a kind of product, not a set ("30th etb" -> the set is the "30th" one).
+const TYPE_WORDS = new Set(["elite", "trainer", "box", "booster", "bundle", "pack", "packs", "collection", "premium", "ultra", "super",
+  "tin", "tins", "mini", "blister", "case", "display", "build", "battle", "deck", "pokemon", "center", "etb", "upc", "spc", "bb", "the", "and", "of", "ex"]);
+
+/** A set's sealed products on TCGplayer (no code cards), shaped like catalog results. */
+async function setSealedListed(setName) {
+  const g = await groupId(setName);
+  if (!g) return [];
+  return (await groupProducts(g))
+    .filter((p) => !extra(p, "Number") && !/^code card/i.test(p.name))
+    .map((p) => ({ id: String(p.productId), type: "sealed", name: p.name, setName, image: bigImage(p.imageUrl), prices: {}, listed: true }));
+}
+
+/**
+ * Sealed products for a "What did you open?" search, from the sets it names: the whole set name ("30th Celebration
+ * etb") or one distinctive word of it ("30th etb"), newest sets first, two at most. term: the search with
+ * abbreviations spelled out ("30th elite trainer box"); sets: the catalog's set list (newest first).
+ */
+export async function listedSealedFor(term, sets) {
+  let hits = setsInSearch(term, sets);
+  if (!hits.length) {
+    const typed = allWords(term).filter((w) => w.length >= 3 && !TYPE_WORDS.has(w));
+    hits = sets.filter((s) => {
+      const words = allWords(setLabel(s.name).name);
+      return typed.some((t) => words.includes(t)) && !/promo|jumbo|mcdonald/i.test(s.name);
+    }).slice(0, 2).map((set) => {
+      const words = allWords(setLabel(set.name).name);
+      return { set, rest: allWords(term).filter((t) => !words.includes(t)) };
+    });
+  }
+  try {
+    const lists = await Promise.all(hits.slice(0, 2).map(async ({ set, rest }) => withWords(await setSealedListed(set.name), rest)));
+    return lists.flat();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The sealed product an opening was made from, when the price service doesn't have it: found on TCGCSV in the set
+ * its name starts with ("30th Celebration Elite Trainer Box" -> "ME: 30th Celebration"). Returns { id, name, setName } or null.
+ */
+export async function listedSealedProduct(id, name, sets) {
+  const n = String(name || "").toLowerCase().replace(/^pok[eé]mon\s+/, "");
+  if (!/^\d+$/.test(String(id || "")) || !n) return null;
+  const candidates = sets.filter((s) => { const l = setLabel(s.name).name.toLowerCase(); return l && n.startsWith(l); })
+    .sort((a, b) => setLabel(b.name).name.length - setLabel(a.name).name.length).slice(0, 3);
+  for (const set of candidates) {
+    try {
+      const hit = (await setSealedListed(set.name)).find((p) => p.id === String(id));
+      if (hit) return hit;
+    } catch { /* try the next */ }
+  }
+  return null;
 }

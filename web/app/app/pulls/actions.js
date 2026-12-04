@@ -2,15 +2,15 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { addItem } from "@/app/app/collection/actions";
-import { getProduct, getSetCards, listSets } from "@/lib/catalog";
+import { addItem, searchCatalog } from "@/app/app/collection/actions";
+import { expandSealed, getProduct, getSetCards, listSets } from "@/lib/catalog";
 import { nmPrice } from "@/lib/collection";
 import { eraOf, setLabel } from "@/lib/sets";
 import {
   addPull, createOpening, deleteOpening, promosLoggedFrom, getOpening, getPull, patchPull, removePull, setOpeningShare, setPullQuantity, updateOpening,
 } from "@/lib/pulls";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
-import { promosInSealed } from "@/lib/sealed-contents";
+import { listedSealedFor, listedSealedProduct, promosInSealed } from "@/lib/sealed-contents";
 import { requireUser } from "@/lib/session";
 
 const SITE = (process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "");
@@ -37,6 +37,23 @@ export async function createOpeningAction(prev, formData) {
   if (res.error) return { error: res.error };
   refresh();
   redirect(`/app/pulls/${res.id}?new=1`);
+}
+
+/**
+ * "What did you open?": sealed products for a search. The catalog search (its own limits), plus the sealed products
+ * TCGplayer lists for the set the search names, which covers new releases the price service hasn't added yet and sets
+ * with more sealed products than its list holds. Returns { ok, results } like searchCatalog.
+ */
+export async function searchOpenedProduct(query) {
+  await requireUser("/app/pulls/new");
+  const q = String(query || "").slice(0, 120);
+  const [res, sets] = await Promise.all([searchCatalog(q), listSets().catch(() => [])]);
+  const found = res.ok ? res.results.filter((p) => p.type === "sealed") : [];
+  const listed = await listedSealedFor(expandSealed(q), sets).catch(() => []);
+  const seen = new Set(found.map((p) => p.id));
+  const results = [...found, ...listed.filter((p) => !seen.has(p.id) && seen.add(p.id))];
+  if (results.length) return { ok: true, results };
+  return res.ok ? { ok: true, results: [] } : res;
 }
 
 /** Change an opening's details (product, date, notes). */
@@ -232,8 +249,10 @@ async function setsFor(opening) {
     sealed = await getProduct(opening.sealedProductId, { cachedOnly: true, anyAge: true });
     if (sealed === undefined) sealed = await getProduct(opening.sealedProductId);
   } catch { sealed = null; }
-  if (!sealed?.setName) return none;
   const all = await listSets().catch(() => []);
+  // Not in the price service (yet): its TCGplayer listing says which set it's from.
+  if (!sealed?.setName) sealed = await listedSealedProduct(opening.sealedProductId, opening.sealedName || opening.title, all).catch(() => null);
+  if (!sealed?.setName) return none;
   const names = [sealed.setName, ...all.map((s) => s.name).filter((n) => isSubset(n, sealed.setName))].slice(0, 3);
   const promoSet = WITH_PROMOS.has(opening.productKind) ? eraPromos(all, sealed.setName) : null;
   return { names: [...new Set(names)], promoSet: promoSet && !names.includes(promoSet) ? promoSet : null, sealed };

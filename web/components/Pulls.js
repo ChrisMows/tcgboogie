@@ -7,7 +7,7 @@ import ShareLink from "@/components/ShareLink";
 import { useToast } from "@/components/Toast";
 import { searchCatalog } from "@/app/app/collection/actions";
 import {
-  addPullAction, changePullQuantity, pullSetCards, collectPullAction, collectPullsAction, createOpeningAction, removePullAction, shareOpening, updateOpeningAction,
+  addPullAction, changePullQuantity, pullSetCards, collectPullAction, collectPullsAction, createOpeningAction, removePullAction, searchOpenedProduct, shareOpening, updateOpeningAction,
 } from "@/app/app/pulls/actions";
 import { cardMoney, money, nmPrice } from "@/lib/collection";
 import { setLabel } from "@/lib/sets";
@@ -21,7 +21,7 @@ const today = () => {
 const priceOf = (p) => (p.type === "sealed" ? p.prices?.market : nmPrice(p));
 
 /** Search the catalog as you type (the same search as Add cards, with its limits), a few answers kept per visit. */
-function useCatalogSearch(q) {
+function useCatalogSearch(q, search = searchCatalog) {
   const [results, setResults] = useState(null);
   const [error, setError] = useState(null);
   const [searching, setSearching] = useState(false);
@@ -34,7 +34,7 @@ function useCatalogSearch(q) {
     setSearching(true);
     const t = setTimeout(async () => {
       const key = term.toLowerCase();
-      const res = answers.current.get(key) || await searchCatalog(term).catch(() => ({ ok: false, error: "The search didn't answer. Please try again." }));
+      const res = answers.current.get(key) || await search(term).catch(() => ({ ok: false, error: "The search didn't answer. Please try again." }));
       if (res.ok) answers.current.set(key, res);
       if (n !== seq.current) return;
       setSearching(false);
@@ -58,7 +58,7 @@ export function OpeningForm({ opening = null, onDone }) {
   // Typed in by hand (not in the catalog): the opening's own name.
   const [typed, setTyped] = useState(opening && !opening.sealedProductId ? opening.title : null);
   const [q, setQ] = useState("");
-  const { results, error, searching } = useCatalogSearch(sealed || typed !== null ? "" : q);
+  const { results, error, searching } = useCatalogSearch(sealed || typed !== null ? "" : q, searchOpenedProduct);
   const sealedResults = (results || []).filter((p) => p.type === "sealed");
   const title = sealed ? sealed.name : typed || "";
   useEffect(() => { if (state?.ok) onDone?.(); }, [state, onDone]);
