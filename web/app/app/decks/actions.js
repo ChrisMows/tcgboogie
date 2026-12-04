@@ -1,7 +1,7 @@
 "use server";
 
 import { checkLegal, closestDecks, compareWithCore, costToFinish, factKey, openingOdds, parseList, toDecklist } from "@/lib/deck-check";
-import { archetypeDetail, cardInfo, featuredLists, listPrices, matchList, metaArchetypes, ownedCards } from "@/lib/meta";
+import { archetypeDetail, cardInfo, featuredLists, legalNames, listPrices, matchList, metaArchetypes, ownedCards } from "@/lib/meta";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
 
@@ -22,7 +22,8 @@ export async function checkDeck(_prev, formData) {
   if (!cards.length) return { error: "We couldn't read any cards. Each line should look like “4 Dreepy TWM 128”.", text };
   const facts = await cardInfo(cards);
   const decklist = toDecklist(cards, facts);
-  const legal = checkLegal(decklist, facts);
+  const rotated = cards.filter((c) => facts.get(factKey(c))?.legalStandard === false).map((c) => c.name);
+  const legal = checkLegal(decklist, facts, await legalNames(rotated));
   const odds = openingOdds(decklist, facts);
 
   const archetypes = (await metaArchetypes()).filter((a) => a.archetype !== "other").slice(0, 30);

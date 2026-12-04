@@ -458,6 +458,21 @@ export async function cardInfo(cards) {
     return new Map(rows.map((r) => [`${r.setCode}|${r.number}`, r]));
   } catch { return new Map(); }
 }
+/**
+ * Lowercased names that have at least one Standard-legal print. An older print of a reprinted card stays playable in
+ * Standard (Trainers and Energy by name; Pokémon when the text matches), so a "not legal" print is checked against this.
+ */
+export async function legalNames(names) {
+  const want = [...new Set(names.map((n) => String(n).toLowerCase()))];
+  if (!want.length) return new Set();
+  if (demoMode()) return new Set((await demo()).cards.filter((r) => r.legalStandard && want.includes(r.name.toLowerCase())).map((r) => r.name.toLowerCase()));
+  if (!db) return new Set();
+  try {
+    const rows = await db.selectDistinct({ name: schema.metaCards.name }).from(schema.metaCards)
+      .where(and(eq(schema.metaCards.legalStandard, true), sql`lower(${schema.metaCards.name}) in (${sql.join(want.map((n) => sql`${n}`), sql`, `)})`));
+    return new Set(rows.map((r) => r.name.toLowerCase()));
+  } catch { return new Set(); }
+}
 export const infoKey = (c) => `${c.set}|${String(c.number).replace(/^0+(?=\w)/, "")}`;
 
 /**

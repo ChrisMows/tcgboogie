@@ -50,10 +50,11 @@ export const factKey = (c) => `${c.set}|${String(c.number).replace(/^0+(?=\w)/, 
 const allCards = (d) => [...(d.pokemon || []), ...(d.trainer || []), ...(d.energy || [])];
 
 /**
- * Standard legality. facts: Map "SET|number" -> { category, stage, legalStandard, aceSpec, regulationMark }.
+ * Standard legality. facts: Map "SET|number" -> { category, stage, legalStandard, aceSpec, regulationMark }. legalNames:
+ * lowercased names with a legal print (lib/meta.js legalNames), so older prints of reprinted cards aren't flagged.
  * Returns { ok, problems: [{ level: "bad" | "warn", text }] }. Unknown cards are a warning, not a failure.
  */
-export function checkLegal(decklist, facts = new Map()) {
+export function checkLegal(decklist, facts = new Map(), legalNames = new Set()) {
   const problems = [];
   const cards = allCards(decklist);
   const total = cards.reduce((s, c) => s + c.count, 0);
@@ -71,7 +72,12 @@ export function checkLegal(decklist, facts = new Map()) {
   else if (known.length === mons.length && !basics.length) problems.push({ level: "bad", text: "There are no Basic Pokémon. A deck needs at least one." });
   for (const c of cards) {
     const f = facts.get(factKey(c));
-    if (f?.legalStandard === false && !isBasicEnergy(c.name)) problems.push({ level: "bad", text: `${c.name} (${c.set} ${c.number}) isn't legal in Standard${f.regulationMark ? ` (regulation mark ${f.regulationMark})` : ""}.` });
+    if (f?.legalStandard !== false || isBasicEnergy(c.name)) continue;
+    const reprinted = legalNames.has(c.name.toLowerCase());
+    const isMon = (decklist.pokemon || []).includes(c);
+    if (reprinted && !isMon) continue; // an older print of a Trainer or Energy with a legal reprint is fine
+    if (reprinted) problems.push({ level: "warn", text: `This print of ${c.name} (${c.set} ${c.number}) has rotated, but a newer print is legal. It's fine if its attacks and Ability match the newer one.` });
+    else problems.push({ level: "bad", text: `${c.name} (${c.set} ${c.number}) isn't legal in Standard${f.regulationMark ? ` (regulation mark ${f.regulationMark})` : ""}.` });
   }
   const unknown = cards.filter((c) => !isBasicEnergy(c.name) && (!c.set || !facts.get(factKey(c))?.category));
   if (unknown.length) problems.push({ level: "warn", text: `We couldn't check ${unknown.length === 1 ? unknown[0].name : `${unknown.length} cards`} (${unknown.length === 1 ? "no set code we know" : unknown.slice(0, 4).map((c) => c.name).join(", ") + (unknown.length > 4 ? "…" : "")}): their legality isn't confirmed.` });
