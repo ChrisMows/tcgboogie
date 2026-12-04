@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { log } from "@/lib/log";
+import { costToFinish } from "@/lib/deck-check";
 
 // Decks: the Standard tournament meta and how much of each top deck a member already owns.
 //
@@ -312,7 +313,7 @@ let demoCache;
 async function demo() {
   if (!demoCache) {
     const { default: d } = await import("@/lib/data/meta-demo.json");
-    demoCache = { ...d, entries: d.entries.map((e) => ({ ...e, tournamentId: d.tournament.id, event: d.tournament.name, date: new Date(d.tournament.date), players: d.tournament.players })) };
+    demoCache = { ...d, entries: d.entries.map((e, i) => ({ ...e, id: e.id ?? i + 1, tournamentId: d.tournament.id, event: d.tournament.name, date: new Date(d.tournament.date), players: d.tournament.players })) };
   }
   return demoCache;
 }
@@ -379,13 +380,66 @@ export async function featuredLists(archetypes, days = META_DAYS) {
   const d = schema.metaDecks, t = schema.metaTournaments;
   try {
     const rows = await db.selectDistinctOn([d.archetype], {
-      archetype: d.archetype, decklist: d.decklist, placing: d.placing, players: d.players, wins: d.wins, losses: d.losses, ties: d.ties,
+      id: d.id, archetype: d.archetype, decklist: d.decklist, placing: d.placing, players: d.players, wins: d.wins, losses: d.losses, ties: d.ties,
       date: d.date, event: t.name, tournamentId: d.tournamentId,
     }).from(d).innerJoin(t, eq(t.id, d.tournamentId))
       .where(and(inArray(d.archetype, archetypes), gte(d.date, since(days)), isNotNull(d.decklist), isNotNull(d.placing)))
       .orderBy(d.archetype, asc(sql`${d.placing}::float / greatest(${d.players}, 1)`), desc(d.players));
     return new Map(rows.map((r) => [r.archetype, r]));
   } catch { return new Map(); }
+}
+
+/**
+ * The best winning lists of each archetype (placing for the event's size), up to `per` each: for finding the list a
+ * member is closest to building. Map archetype -> [{ id, decklist, placing, players, wins, losses, ties, date, event, tournamentId }].
+ */
+export async function winningLists(archetypes, per = 10, days = META_DAYS) {
+  const out = new Map();
+  if (!archetypes.length) return out;
+  let rows;
+  if (demoMode()) rows = (await demo()).entries.filter((e) => e.decklist && e.placing && archetypes.includes(e.archetype)).sort(bestFirst);
+  else {
+    if (!db) return out;
+    try {
+      const res = await db.execute(sql`
+        select * from (
+          select d.id, d.archetype, d.decklist, d.placing, d.players, d.wins, d.losses, d.ties, d.date, d.tournament_id as "tournamentId", t.name as event,
+            row_number() over (partition by d.archetype order by d.placing::float / greatest(d.players, 1), d.players desc) as rn
+          from meta_deck d join meta_tournament t on t.id = d.tournament_id
+          where d.archetype in (${sql.join(archetypes.map((a) => sql`${a}`), sql`, `)}) and d.date >= ${since(days)}
+            and d.decklist is not null and d.placing is not null
+        ) x where rn <= ${per} order by archetype, rn`);
+      rows = (res.rows || res).map((r) => ({ ...r, date: new Date(r.date) }));
+    } catch { return out; }
+  }
+  for (const r of rows) {
+    const list = out.get(r.archetype) || [];
+    if (list.length < per) list.push(r);
+    out.set(r.archetype, list);
+  }
+  return out;
+}
+
+/** One saved tournament list by id (the "?list=" choice on a deck page), if it belongs to that archetype. */
+export async function deckListById(archetype, id) {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) return null;
+  if (demoMode()) return (await demo()).entries.find((e) => e.id === n && e.archetype === archetype && e.decklist) || null;
+  if (!db) return null;
+  const d = schema.metaDecks, t = schema.metaTournaments;
+  try {
+    const [row] = await db.select({ id: d.id, archetype: d.archetype, decklist: d.decklist, placing: d.placing, players: d.players, wins: d.wins, losses: d.losses,
+      ties: d.ties, date: d.date, event: t.name, tournamentId: d.tournamentId })
+      .from(d).innerJoin(t, eq(t.id, d.tournamentId)).where(and(eq(d.id, n), eq(d.archetype, archetype), isNotNull(d.decklist))).limit(1);
+    return row || null;
+  } catch { return null; }
+}
+
+/** Owned copies by lowercased card name (any version), for swap suggestions. */
+export function ownedByName(owned) {
+  const m = new Map();
+  for (const o of owned) m.set(normName(o.name), (m.get(normName(o.name)) || 0) + (o.quantity || 1));
+  return m;
 }
 
 const LIST_PARTS = [["pokemon", "Pokémon"], ["trainer", "Trainer"], ["energy", "Energy"]];
@@ -576,4 +630,19 @@ export function matchList(decklist, owned, info = new Map()) {
     }
   }
   return { have, total, cards };
+}
+
+/**
+ * Of several lists, the one a member is closest to building: least money left to spend, then fewest cards to get,
+ * then the better finish (lists come best finish first). Returns { list, match, cost } or null.
+ */
+export function closestToBuild(lists, owned, info, prices) {
+  let best = null;
+  for (const list of lists) {
+    const match = matchList(list.decklist, owned, info);
+    const cost = costToFinish(match, prices);
+    const left = match.total - match.have;
+    if (!best || cost.total < best.cost.total - 0.005 || (Math.abs(cost.total - best.cost.total) < 0.005 && left < best.match.total - best.match.have)) best = { list, match, cost };
+  }
+  return best;
 }

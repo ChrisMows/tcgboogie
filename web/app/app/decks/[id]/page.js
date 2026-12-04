@@ -1,8 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { costToFinish } from "@/lib/deck-check";
-import { LIST_PARTS, META_DAYS, archetypeDetail, cardInfo, infoKey, listPrices, matchList, metaArchetypes, metaMatchups, metaStatus, ownedCards } from "@/lib/meta";
+import { costToFinish, suggestSwaps } from "@/lib/deck-check";
+import { saveTopDeck } from "../actions";
+import { LIST_PARTS, META_DAYS, archetypeDetail, cardInfo, closestToBuild, deckListById, infoKey, listPrices, matchList, metaArchetypes, metaMatchups, metaStatus, ownedByName, ownedCards, winningLists } from "@/lib/meta";
 import { requireUser } from "@/lib/session";
 import { DecksCredit, DecksOff, pctText } from "../parts";
 
@@ -19,20 +20,29 @@ const usd = (v) => `$${Number(v || 0).toLocaleString("en-US", { minimumFractionD
 const eventLink = (id) => `https://play.limitlesstcg.com/tournament/${encodeURIComponent(id)}/standings`;
 
 /** One deck: how it's doing, the list to build, which of its cards you own, its core cards and best finishes. */
-export default async function DeckPage({ params }) {
+export default async function DeckPage({ params, searchParams }) {
   const { id } = await params;
+  const sp = await searchParams;
   const archetype = decodeURIComponent(id);
   const user = await requireUser(`/app/decks/${id}`);
   if (!user.plan.decks) return <DecksOff />;
-  const [detail, owned, status, matchups] = await Promise.all([archetypeDetail(archetype), ownedCards(user.id), metaStatus(), metaMatchups(archetype)]);
+  const [detail, owned, status, matchups, chosen, winning] = await Promise.all([archetypeDetail(archetype), ownedCards(user.id), metaStatus(), metaMatchups(archetype),
+    sp?.list ? deckListById(archetype, sp.list) : null, winningLists([archetype], 40)]);
   if (!detail) notFound();
-  const { stats, rank, featured, core, lists, finishes } = detail;
+  const { stats, rank, core, lists, finishes } = detail;
+  const featured = chosen || detail.featured;
   const list = featured?.decklist;
-  const info = await cardInfo([...(list ? LIST_PARTS.flatMap(([p]) => list[p] || []) : []), ...core.slice(0, 40)]);
+  const cardsOf = (l) => LIST_PARTS.flatMap(([p]) => (l?.[p] || []).map((c) => ({ ...c, part: p })));
+  const others = winning.get(archetype) || [];
+  const every = [...cardsOf(list), ...others.flatMap((l) => cardsOf(l.decklist)), ...core.slice(0, 60)];
+  const [info, prices] = await Promise.all([cardInfo(every), listPrices(every)]);
   const match = list ? matchList(list, owned, info) : null;
   const missing = match ? match.cards.filter((c) => c.have < c.count) : [];
-  const prices = list ? await listPrices(LIST_PARTS.flatMap(([p]) => list[p] || [])) : null;
-  const cost = match && prices ? costToFinish(match, prices) : null;
+  const cost = match ? costToFinish(match, prices) : null;
+  // A winning list the member is closer to building than the one shown: worth showing from $5 and 15% less, or 4 fewer cards to get.
+  const closest = match && owned.length ? closestToBuild(others, owned, info, prices) : null;
+  const better = closest && closest.list.id !== featured.id && ((cost.total - closest.cost.total >= 5 && closest.cost.total <= cost.total * 0.85) || (match.total - match.have) - (closest.match.total - closest.match.have) >= 4) ? closest : null;
+  const swaps = match ? suggestSwaps(match, core, ownedByName(owned), prices, info) : [];
   const priceOf = (c) => cost?.cards.find((x) => x.name === c.name && x.set === c.set && x.number === c.number)?.each ?? null;
   const shownMatchups = matchups.filter((m) => m.games >= 4).slice(0, 12);
 
@@ -65,9 +75,22 @@ export default async function DeckPage({ params }) {
             <div className={`deck-own big${match.have === match.total ? " full" : ""}`}>
               <b>You own {match.have} of {match.total}</b>
               <span className="deck-own-bar"><span style={{ width: `${(match.have / match.total) * 100}%` }} /></span>
+              <form action={saveTopDeck} className="deck-save-top">
+                <input type="hidden" name="archetype" value={archetype} />
+                <input type="hidden" name="list" value={featured.id} />
+                <button type="submit" className="btn">Save to My decks</button>
+              </form>
               {missing.length > 0 && <span className="muted">{match.total - match.have} cards to go{cost && cost.total > 0 ? <> · about <b className="deck-cost">{usd(cost.total)}</b> to finish{cost.unpriced ? ` (+${cost.unpriced} unpriced)` : ""}</> : ""}</span>}
             </div>
           </div>
+          {better && (
+            <p className="notice accent-note deck-better">
+              <b>A winning list closer to your collection:</b> {ordinal(better.list.placing)} of {better.list.players} at {better.list.event}. You own {better.match.have} of {better.match.total}
+              {better.cost.total > 0 ? `, about ${usd(better.cost.total)} to finish` : ", nothing to buy"}{cost.total - better.cost.total >= 1 ? ` (${usd(cost.total - better.cost.total)} less)` : ""}.{" "}
+              <Link href={`/app/decks/${encodeURIComponent(archetype)}?list=${better.list.id}`}>Show that list</Link>
+            </p>
+          )}
+          {chosen && <p className="muted deck-chosen">Showing a list picked for your collection. <Link href={`/app/decks/${encodeURIComponent(archetype)}`}>Show the best finish instead</Link></p>}
           {LIST_PARTS.map(([part, label]) => {
             const cards = match.cards.filter((c) => c.part === part);
             if (!cards.length) return null;
@@ -99,6 +122,23 @@ export default async function DeckPage({ params }) {
             );
           })}
           <p className="muted deck-note">Trainers and Energy count any copy with the same name. Pokémon count the same card (set and number); other versions with the same name are shown separately, since their attacks can differ.</p>
+        </section>
+      )}
+
+      {swaps.length > 0 && (
+        <section className="panel">
+          <h2 className="deck-h2">Swaps from your collection</h2>
+          <p className="muted">Flex cards in this list you&apos;d have to buy, and cards you already own that other winning {stats.name} lists play instead.</p>
+          <ul className="deck-swaps">
+            {swaps.map((w) => (
+              <li key={w.out.name}>
+                <span className="deck-swap-out"><b>{w.out.need}× {w.out.name}</b><span className="muted">{w.out.inclusion ? `in ${pctText(w.out.inclusion, 0)} of lists` : "rarely played"}{w.out.each != null ? ` · ${usd(w.out.each)} each` : ""}</span></span>
+                <span className="deck-swap-arrow" aria-label="swap for">→</span>
+                <span className="deck-swap-in"><b>{w.out.need}× {w.in.name}</b><span className="muted">you own {w.in.owned} · in {pctText(w.in.inclusion, 0)} of lists</span></span>
+                {w.saves > 0 && <b className="deck-swap-save">saves {usd(w.saves)}</b>}
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 

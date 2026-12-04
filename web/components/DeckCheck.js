@@ -2,8 +2,9 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useActionState } from "react";
-import { checkDeck } from "@/app/app/decks/actions";
+import { useActionState, useState } from "react";
+import { checkDeck, removeDeck, saveDeck, saveDeckAsNew } from "@/app/app/decks/actions";
+import { toPtcgl } from "@/lib/deck-check";
 
 const pct = (v, d = 0) => (v === null || v === undefined || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(d)}%`);
 const usd = (v) => `$${Number(v || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -16,11 +17,11 @@ Energy: 1
 6 Basic {G} Energy MEE 9`;
 
 /** Check a deck (app/app/decks/check): paste a list, see if it's legal, its odds, how it compares and what it costs. */
-export default function DeckCheck() {
-  const [res, act, pending] = useActionState(checkDeck, null);
+export default function DeckCheck({ initial = null }) {
+  const [res, act, pending] = useActionState(checkDeck, initial);
   return (
     <>
-      <form action={act} className="panel deck-check-form">
+      <form id="deck-check-form" action={act} className="panel deck-check-form">
         <label htmlFor="deck-list"><b>Paste a deck list</b> <span className="muted">from Pokémon TCG Live (Export), Limitless or any list with one card per line</span></label>
         <textarea id="deck-list" name="list" rows={12} defaultValue={res?.text || ""} placeholder={EXAMPLE} spellCheck={false} />
         <div className="deck-check-actions">
@@ -28,8 +29,42 @@ export default function DeckCheck() {
           {res?.error && <span className="deck-check-error" role="alert">{res.error}</span>}
         </div>
       </form>
+      {res && !res.error && <SaveBar res={res} />}
       {res && !res.error && <Result res={res} />}
     </>
+  );
+}
+
+/** Save the checked list (new or over the saved deck it came from), copy it for Pokémon TCG Live, or delete it. */
+function SaveBar({ res }) {
+  const [saved, save, saving] = useActionState(saveDeck, null);
+  const [savedNew, saveNew, savingNew] = useActionState(saveDeckAsNew, null);
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(toPtcgl(res.decklist)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* the list is in the box above */ }
+  };
+  return (
+    <div className="panel deck-save">
+      {/* Part of the list form (form="deck-check-form"), so saving takes the list as it is in the box now. */}
+      <div className="deck-save-form">
+        <input type="hidden" form="deck-check-form" name="archetype" value={res.closest?.[0]?.similarity >= 0.25 ? res.closest[0].archetype : ""} />
+        {res.deckId && <input type="hidden" form="deck-check-form" name="id" value={res.deckId} />}
+        <label htmlFor="deck-name" className="sr-only">Deck name</label>
+        <input id="deck-name" type="text" form="deck-check-form" name="name" maxLength={60} defaultValue={res.deckName || (res.closest?.[0]?.similarity >= 0.5 ? res.closest[0].name : "")} placeholder="Name this deck" />
+        <button type="submit" form="deck-check-form" formAction={save} className="btn primary" disabled={saving}>{res.deckId ? "Save changes" : "Save to My decks"}</button>
+        {res.deckId && <button type="submit" form="deck-check-form" formAction={saveNew} className="btn" disabled={savingNew}>Save as a new deck</button>}
+      </div>
+      <div className="deck-save-more">
+        <button type="button" className="btn" onClick={copy}>{copied ? "✓ Copied" : "Copy for Pokémon TCG Live"}</button>
+        {res.deckId && (
+          <form action={removeDeck} onSubmit={(e) => { if (!confirm("Delete this deck from My decks?")) e.preventDefault(); }}>
+            <input type="hidden" name="id" value={res.deckId} />
+            <button type="submit" className="btn danger">Delete deck</button>
+          </form>
+        )}
+      </div>
+      {(saved?.error || savedNew?.error) && <p className="deck-check-error" role="alert">{saved?.error || savedNew?.error}</p>}
+    </div>
   );
 }
 
@@ -78,6 +113,23 @@ function Result({ res }) {
           </div>
         )}
       </section>
+
+      {res.swaps?.length > 0 && (
+        <section className="panel">
+          <h2 className="deck-h2">Swaps from your collection</h2>
+          <p className="muted">Flex cards you&apos;d have to buy, and cards you already own that other winning {res.compare?.name || ""} lists play instead.</p>
+          <ul className="deck-swaps">
+            {res.swaps.map((w) => (
+              <li key={w.out.name}>
+                <span className="deck-swap-out"><b>{w.out.need}× {w.out.name}</b><span className="muted">{w.out.inclusion ? `in ${pct(w.out.inclusion)} of lists` : "rarely played"}{w.out.each != null ? ` · ${usd(w.out.each)} each` : ""}</span></span>
+                <span className="deck-swap-arrow" aria-label="swap for">→</span>
+                <span className="deck-swap-in"><b>{w.out.need}× {w.in.name}</b><span className="muted">you own {w.in.owned} · in {pct(w.in.inclusion)} of lists</span></span>
+                {w.saves > 0 && <b className="deck-swap-save">saves {usd(w.saves)}</b>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="panel">
         <h2 className="deck-h2">Opening odds</h2>

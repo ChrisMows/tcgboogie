@@ -160,15 +160,65 @@ export function compareWithCore(decklist, core) {
  * What the cards a member is missing would cost. match: lib/meta.js matchList result. prices: { exact: Map "SET|n" ->
  * price, byName: Map lowercased name -> { price } } (Trainers and Energy: the cheapest print with that name).
  */
+/** One copy's price: Pokémon by set and number, Trainers and Energy by the cheapest print with the name. */
+export const priceOf = (c, prices) => c.part === "pokemon" ? prices.exact.get(factKey(c)) ?? null
+  : prices.byName.get(c.name.toLowerCase())?.price ?? prices.exact.get(factKey(c)) ?? null;
+
 export function costToFinish(match, prices) {
   let total = 0, unpriced = 0;
   const cards = [];
   for (const c of match.cards) {
     const need = c.count - c.have;
     if (need <= 0) continue;
-    const each = c.part === "pokemon" ? prices.exact.get(factKey(c)) ?? null : prices.byName.get(c.name.toLowerCase())?.price ?? prices.exact.get(factKey(c)) ?? null;
+    const each = priceOf(c, prices);
     if (each === null) unpriced += need; else total += each * need;
     cards.push({ ...c, need, each });
   }
   return { total: Math.round(total * 100) / 100, unpriced, cards: cards.sort((a, b) => (b.each ?? 0) * b.need - (a.each ?? 0) * a.need) };
+}
+
+/**
+ * Swaps that use cards the member already owns: for each flex card they'd have to buy (a Trainer or Energy that under
+ * 60% of this deck's winning lists play), a card they own that 15%+ of those lists play instead, of the same kind
+ * (Supporter for Supporter, Item for Item...; facts: Map "SET|n" -> { trainerType }). Pokémon and staples are left alone.
+ * ownedQty: Map lowercased name -> copies owned. Most money saved first.
+ */
+export function suggestSwaps(match, core, ownedQty, prices, facts = new Map(), limit = 6) {
+  const inList = new Set(match.cards.map((c) => c.name.toLowerCase()));
+  const coreBy = new Map(core.map((c) => [`${c.part}|${c.name.toLowerCase()}`, c]));
+  const kind = (c) => facts.get(factKey(c))?.trainerType || null;
+  const needs = match.cards
+    .filter((c) => c.part !== "pokemon" && c.have < c.count && !isBasicEnergy(c.name))
+    .map((c) => ({ ...c, need: c.count - c.have, each: priceOf(c, prices), inclusion: coreBy.get(`${c.part}|${c.name.toLowerCase()}`)?.inclusion ?? 0 }))
+    .filter((c) => c.inclusion < 0.6)
+    .sort((a, b) => (b.each ?? 0) * b.need - (a.each ?? 0) * a.need);
+  const options = core.filter((o) => o.part !== "pokemon" && !inList.has(o.name.toLowerCase()) && o.inclusion >= 0.15 && !isBasicEnergy(o.name));
+  const used = new Set();
+  const out = [];
+  for (const c of needs) {
+    const o = options.find((x) => x.part === c.part && !used.has(x.name) && (ownedQty.get(x.name.toLowerCase()) || 0) >= c.need
+      && (!kind(c) || !kind(x) || kind(c) === kind(x)));
+    if (!o) continue;
+    used.add(o.name);
+    out.push({
+      out: { name: c.name, set: c.set, number: c.number, need: c.need, each: c.each, inclusion: c.inclusion },
+      in: { name: o.name, set: o.set, number: o.number, inclusion: o.inclusion, owned: ownedQty.get(o.name.toLowerCase()) },
+      saves: Math.round((c.each ?? 0) * c.need * 100) / 100,
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** A list as text Pokémon TCG Live imports (Import deck), with section totals. */
+export function toPtcgl(decklist) {
+  const lines = [];
+  for (const [part, label] of [["pokemon", "Pokémon"], ["trainer", "Trainer"], ["energy", "Energy"]]) {
+    const cards = decklist?.[part] || [];
+    if (!cards.length) continue;
+    if (lines.length) lines.push("");
+    lines.push(`${label}: ${cards.reduce((n, c) => n + c.count, 0)}`);
+    for (const c of cards) lines.push(`${c.count} ${c.name}${c.set ? ` ${c.set} ${c.number}` : ""}`);
+  }
+  return lines.join("\n");
 }

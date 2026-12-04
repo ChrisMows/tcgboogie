@@ -26,7 +26,11 @@ export default async function DecksPage() {
           <h1>Decks</h1>
           <p>The most played Standard decks in online tournaments over the last {META_DAYS} days, and how much of each you already own.</p>
         </div>
-        <Link href="/app/decks/check" className="btn primary">Check a deck</Link>
+        <div className="deck-head-actions">
+          <Link href="/app/decks/build" className="btn primary">Decks you can build</Link>
+          <Link href="/app/decks/check" className="btn">Check a deck</Link>
+          <Link href="/app/decks/mine" className="btn">My decks</Link>
+        </div>
       </div>
 
       {!top.length ? (

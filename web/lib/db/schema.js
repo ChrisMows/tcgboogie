@@ -590,3 +590,15 @@ export const metaMatchups = pgTable("meta_matchup", {
   losses: integer("losses").notNull().default(0),
   ties: integer("ties").notNull().default(0),
 }, (t) => [primaryKey({ columns: [t.tournamentId, t.archetype, t.opponent] }), index("meta_matchup_date_idx").on(t.date)]);
+
+// Members' own deck lists (Decks → My decks): pasted into Check a deck or saved from a top deck. Deleted with the
+// account. decklist is the tournament-list shape: { pokemon, trainer, energy: [{ count, name, set, number }] }.
+export const savedDecks = pgTable("saved_deck", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  archetype: text("archetype"), // the top deck it came from, or the closest one when saved
+  decklist: jsonb("decklist").notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
+}, (t) => [index("saved_deck_user_idx").on(t.userId)]);
