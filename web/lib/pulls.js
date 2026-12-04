@@ -20,8 +20,15 @@ export const KINDS = [
   ["blister", "Blister"],
   ["other", "Other"],
 ];
-// "Other" isn't shown: the opening's own name says what it was.
-export const kindLabel = (k) => (k && k !== "other" ? KINDS.find(([v]) => v === k)?.[1] || null : null);
+// "Other" isn't shown: the opening's own name says what it was. Nor is a kind the name already says
+// ("30th Celebration Ultra-Premium Collection [Night]", "Surging Sparks ETB").
+const words = (t) => String(t || "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map((w) => w.replace(/s$/, ""));
+export const kindLabel = (k, title = "") => {
+  const label = k && k !== "other" ? KINDS.find(([v]) => v === k)?.[1] || null : null;
+  if (!label || !title) return label;
+  const have = new Set(words(title));
+  return have.has(k) || words(label).every((w) => have.has(w)) ? null : label;
+};
 
 const s = schema.pullSessions;
 const c = schema.pullCards;

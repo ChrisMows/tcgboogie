@@ -16,5 +16,5 @@ export const loadShared = cache(async (token) => {
   const summary = t.cards
     ? `${t.cards} card${t.cards === 1 ? "" : "s"} worth ${money(t.value)}${best?.unitValue ? `. Best pull: ${short(best.name)} (${cardMoney(best.unitValue)})` : ""}.`
     : "No cards added yet.";
-  return { ...o, count: t.cards, value: t.value, date, who, kind: kindLabel(o.productKind), summary, short };
+  return { ...o, count: t.cards, value: t.value, date, who, kind: kindLabel(o.productKind, o.title), summary, short };
 });

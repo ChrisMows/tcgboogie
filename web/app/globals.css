@@ -3274,7 +3274,13 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
   .pull-opening-fan .thumb + .thumb { margin-left: -30px; }
   .pull-card { grid-template-columns: auto minmax(0, 1fr); }
   .pull-card-acts { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; }
-  .pull-head h1 { font-size: 22px; }
+  .pull-head h1 { font-size: 21px; line-height: 1.2; }
+  /* Phones: the title gets the full width (Edit details moves under it) and a smaller picture. */
+  .pull-head-row { flex-direction: column; align-items: stretch; gap: 10px; }
+  .pull-head-row > .btn { align-self: flex-start; }
+  .pull-head { gap: 12px; }
+  .pull-head-pic { width: 64px; height: 64px; border-radius: 10px; }
+  .pull-head .muted { font-size: 14px; }
 }
 
 /* Shared opening (app/pulls/[token]): big card art for phones, opened from a text */
