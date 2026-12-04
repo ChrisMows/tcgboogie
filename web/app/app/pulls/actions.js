@@ -3,8 +3,9 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { addItem } from "@/app/app/collection/actions";
-import { getProduct } from "@/lib/catalog";
+import { getProduct, getSetCards, listSets } from "@/lib/catalog";
 import { nmPrice } from "@/lib/collection";
+import { setLabel } from "@/lib/sets";
 import {
   addPull, createOpening, deleteOpening, getOpening, getPull, patchPull, removePull, setOpeningShare, setPullQuantity, updateOpening,
 } from "@/lib/pulls";
@@ -80,6 +81,7 @@ export async function addPullAction(sessionId, productId, { language = "english"
   let p;
   try {
     p = await getProduct(id, { cachedOnly: true, anyAge: true, language: lang });
+    if (p === undefined && lang === "english") p = await fromSavedSet(await getOpening(user.id, sessionId), id);
     if (p === undefined) p = await getProduct(id, { language: lang });
   } catch { p = null; }
   if (!p) return { ok: false, error: "We couldn't load that card. Please try again in a minute." };
@@ -133,4 +135,62 @@ export async function removePullAction(cardId) {
   await removePull(user.id, card.id);
   refresh(card.sessionId);
   return { ok: true };
+}
+
+// A set's subsets: "Celebrations: Classic Collection", "Crown Zenith: Galarian Gallery", "SWSH12: Silver Tempest Trainer
+// Gallery" for "SWSH12: Silver Tempest". Same name to start (era codes aside), then ":" or a space, and the same code.
+function isSubset(name, of) {
+  const a = setLabel(name), b = setLabel(of);
+  const n = a.name.toLowerCase(), base = b.name.toLowerCase();
+  if (!(n.startsWith(`${base}:`) || n.startsWith(`${base} `))) return false;
+  return !a.code || !b.code || a.code.startsWith(b.code) || b.code.startsWith(a.code);
+}
+
+/**
+ * The cards an opening's sealed product can hold: every card in its set (and the set's subsets), loaded once and
+ * filtered in the browser as the member types, instead of a catalog search at every pause. Uses the saved set list
+ * when there is one (shared by everyone, kept 3 days); a set nobody has loaded yet is loaded under the set-list limit.
+ * Returns { sets: [names], cards: [slim cards] }, or { sets: [] } when the opening has no sealed product or set.
+ */
+export async function pullSetCards(sessionId) {
+  const user = await requireUser("/app/pulls");
+  if (!user.plan.pulls) return { sets: [] };
+  const opening = await getOpening(user.id, sessionId);
+  const names = await setNamesFor(opening);
+  const cards = [];
+  const loaded = [];
+  for (const name of names) {
+    let list = await getSetCards(name, { savedOnly: true }).catch(() => null);
+    if (list === undefined && await allow("setLoad", user.id)) list = await getSetCards(name).catch(() => null);
+    if (!list?.length) continue;
+    loaded.push(name);
+    for (const p of list) {
+      if (p.type !== "card") continue;
+      cards.push({ id: p.id, type: "card", name: p.name, setName: p.setName, number: p.number, rarity: p.rarity || null, image: p.image || null, value: nmPrice(p) });
+    }
+  }
+  return { sets: loaded, cards };
+}
+
+/** The set an opening's sealed product belongs to, and that set's subsets (up to 4 names). */
+async function setNamesFor(opening) {
+  if (!opening?.sealedProductId) return [];
+  let sealed;
+  try {
+    sealed = await getProduct(opening.sealedProductId, { cachedOnly: true, anyAge: true });
+    if (sealed === undefined) sealed = await getProduct(opening.sealedProductId);
+  } catch { sealed = null; }
+  if (!sealed?.setName) return [];
+  const all = await listSets().catch(() => []);
+  return [...new Set([sealed.setName, ...all.map((s) => s.name).filter((n) => isSubset(n, sealed.setName))])].slice(0, 4);
+}
+
+/** A card from the opening's saved set list (no lookup), for a card that has no saved price of its own yet. */
+async function fromSavedSet(opening, id) {
+  for (const name of await setNamesFor(opening)) {
+    const list = await getSetCards(name, { savedOnly: true }).catch(() => null);
+    const p = list?.find((c) => c.id === id);
+    if (p) return p;
+  }
+  return undefined;
 }

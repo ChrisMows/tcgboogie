@@ -3233,6 +3233,9 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .pull-head h1 { font-size: 26px; margin: 0 0 4px; }
 .pull-head p { margin: 0; }
 .pull-notes { color: var(--muted); font-size: 14px; margin-top: 6px !important; white-space: pre-line; }
+.pull-scope { margin: 10px 0 0; color: var(--muted); }
+.pull-scope b { color: var(--text); }
+.pull-top-note { margin: 12px 0 0; }
 .pull-collect-toggle { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); margin: 12px 0 0; cursor: pointer; }
 .pull-results .result-tile-main:disabled { opacity: 0.6; cursor: progress; }
 .pull-empty { margin: 0; }

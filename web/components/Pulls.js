@@ -7,9 +7,10 @@ import ShareLink from "@/components/ShareLink";
 import { useToast } from "@/components/Toast";
 import { searchCatalog } from "@/app/app/collection/actions";
 import {
-  addPullAction, changePullQuantity, collectPullAction, createOpeningAction, removePullAction, shareOpening, updateOpeningAction,
+  addPullAction, changePullQuantity, pullSetCards, collectPullAction, createOpeningAction, removePullAction, shareOpening, updateOpeningAction,
 } from "@/app/app/pulls/actions";
 import { cardMoney, money, nmPrice } from "@/lib/collection";
+import { setLabel } from "@/lib/sets";
 
 // Pulls (app/app/pulls): the opening form, the card search that adds pulls, the pulled cards and the share switch.
 
@@ -146,18 +147,64 @@ export function OpeningDetails({ opening, children }) {
   );
 }
 
-/** Search the catalog and tap a card to add it to the opening (tap again for another copy). */
-export function PullAdder({ sessionId, isDemo, startOpen = false }) {
+// A card's number without leading zeros or the set total ("004/102" -> "4").
+const numHead = (n) => String(n || "").split("/")[0].replace(/^0+(?=\w)/, "").toLowerCase();
+const PAGE_SIZE = 12;
+
+/**
+ * The set's cards that match what's typed (every word in the name, number or rarity; a bare number matches the card
+ * number), best matches first. Nothing typed: the most valuable cards first, the likely hits.
+ */
+function filterSet(cards, q) {
+  const words = q.toLowerCase().split(/\s+/).map((w) => w.replace(/^#/, "")).filter(Boolean);
+  if (!words.length) return [...cards].sort((a, b) => (b.value || 0) - (a.value || 0));
+  const scored = [];
+  for (const c of cards) {
+    const head = numHead(c.number);
+    const hay = `${c.name} ${c.number || ""} ${c.rarity || ""}`.toLowerCase();
+    let score = 0;
+    const ok = words.every((w) => {
+      if (/^\d+$/.test(w)) { const n = w.replace(/^0+(?=\d)/, ""); if (head === n) { score += 3; return true; } if (head.startsWith(n)) { score += 1; return true; } return false; }
+      if (hay.includes(w)) { score += c.name.toLowerCase().startsWith(w) ? 2 : 1; return true; }
+      return false;
+    });
+    if (ok) scored.push({ c, score });
+  }
+  return scored.sort((a, b) => b.score - a.score || (b.c.value || 0) - (a.c.value || 0)).map((x) => x.c);
+}
+
+/**
+ * Add the cards pulled: tap a card to add it to the opening (tap again for another copy). An opening of a sealed
+ * product searches only that product's set (and its subsets), loaded once and filtered here as the member types;
+ * "Search every set" switches to the full catalog search, as does an opening typed in by hand.
+ */
+export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false }) {
   const router = useRouter();
   const [q, setQ] = useState("");
   const [toCollection, setToCollection] = useState(false);
-  const { results, error, searching } = useCatalogSearch(q);
+  const [set, setSet] = useState(sealed ? { status: "loading", sets: [], cards: [] } : { status: "none", sets: [], cards: [] });
+  const [everySet, setEverySet] = useState(false);
+  const scoped = set.status === "ready" && !everySet;
+  // The catalog search runs only when not searching the set (and not while the set is still loading).
+  const { results, error, searching } = useCatalogSearch(scoped || set.status === "loading" ? "" : q);
   const [busy, setBusy] = useState(null);
   const [, start] = useTransition();
   const [toast, show] = useToast();
-  const [shown, setShown] = useState(12);
+  const [shown, setShown] = useState(PAGE_SIZE);
   const inputRef = useRef(null);
-  useEffect(() => setShown(12), [results]);
+
+  useEffect(() => {
+    if (!sealed) return;
+    let live = true;
+    pullSetCards(sessionId).then((r) => { if (live) setSet(r.cards?.length ? { status: "ready", sets: r.sets, cards: r.cards } : { status: "none", sets: [], cards: [] }); })
+      .catch(() => { if (live) setSet({ status: "none", sets: [], cards: [] }); });
+    return () => { live = false; };
+  }, [sessionId, sealed]);
+  useEffect(() => setShown(PAGE_SIZE), [results, q, everySet]);
+
+  const list = scoped ? filterSet(set.cards, q.trim()) : (results || []).filter((p) => p.type !== "sealed");
+  const setNames = set.sets.map((n) => setLabel(n).name);
+  const scopeLabel = setNames.length > 1 ? `${setNames[0]} (and ${setNames.slice(1).join(", ")})` : setNames[0];
 
   const add = (p) => {
     setBusy(p.id);
@@ -175,32 +222,46 @@ export function PullAdder({ sessionId, isDemo, startOpen = false }) {
       <div className="search-box">
         <span aria-hidden="true">⌕</span>
         <input ref={inputRef} type="text" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} autoFocus={startOpen}
-          placeholder="Search a card you pulled: name + number" aria-label="Search cards you pulled" />
-        {searching && <span className="small muted">Searching…</span>}
+          placeholder={scoped ? "Card name or number, like “Umbreon” or “215”" : "Search a card you pulled: name + number"} aria-label="Search cards you pulled" />
+        {(searching || set.status === "loading") && <span className="small muted">{set.status === "loading" ? "Loading the set…" : "Searching…"}</span>}
         {q && <button type="button" className="search-clear" onClick={() => { setQ(""); inputRef.current?.focus(); }} aria-label="Clear search">✕</button>}
       </div>
+      {set.status === "ready" && (
+        <p className="pull-scope small">
+          {scoped
+            ? <>Searching <b>{scopeLabel}</b> only ({set.cards.length} cards). <button type="button" className="link-btn" onClick={() => setEverySet(true)}>Search every set</button></>
+            : <>Searching every set. <button type="button" className="link-btn" onClick={() => setEverySet(false)}>Only {setNames[0]}</button></>}
+        </p>
+      )}
       <label className="pull-collect-toggle">
         <input type="checkbox" checked={toCollection} onChange={(e) => setToCollection(e.target.checked)} />
         <span>Also add each card to my collection (Near Mint)</span>
       </label>
-      {isDemo && !q && <p className="hint">Preview catalog (a few sample cards): try “Charizard”, “151”, “Umbreon” or “Base Set”.</p>}
-      {error && <p className="hint">{error}</p>}
-      {results && results.length > 0 && (
+      {isDemo && !q && !scoped && <p className="hint">Preview catalog (a few sample cards): try “Charizard”, “151”, “Umbreon” or “Base Set”.</p>}
+      {!scoped && error && <p className="hint">{error}</p>}
+      {scoped && q.trim() && !list.length && (
+        <p className="hint">No card in this set matches “{q.trim()}”. <button type="button" className="link-btn" onClick={() => setEverySet(true)}>Search every set</button></p>
+      )}
+      {scoped && !q.trim() && list.length > 0 && <p className="small muted pull-top-note">The set&apos;s most valuable cards first. Type a name or number to find any card.</p>}
+      {list.length > 0 && (scoped || q.trim().length >= 2) && (
         <>
           <ul className="result-grid pull-results">
-            {results.filter((p) => p.type !== "sealed").slice(0, shown).map((p) => (
-              <li key={`${p.id}:${p.language || "english"}`} className="result-tile">
-                <button type="button" className="result-tile-main" onClick={() => add(p)} disabled={busy === p.id} title="Add to this opening">
-                  <span className="result-tile-art"><CardThumb item={p} width={150} /></span>
-                  <b className="result-tile-name">{p.name}</b>
-                  <span className="small muted result-tile-set">{p.setName}{p.number ? ` · ${p.number}` : ""}{p.rarity ? ` · ${p.rarity}` : ""}</span>
-                  <span className="result-price">{p.memberAdded ? <span className="small muted">No price data</span> : money(priceOf(p))}</span>
-                </button>
-                <button type="button" className="btn sm primary" disabled={busy === p.id} onClick={() => add(p)}>{busy === p.id ? "Adding…" : "+ Pulled it"}</button>
-              </li>
-            ))}
+            {list.slice(0, shown).map((p) => {
+              const price = p.value !== undefined ? p.value : priceOf(p);
+              return (
+                <li key={`${p.id}:${p.language || "english"}`} className="result-tile">
+                  <button type="button" className="result-tile-main" onClick={() => add(p)} disabled={busy === p.id} title="Add to this opening">
+                    <span className="result-tile-art"><CardThumb item={p} width={150} /></span>
+                    <b className="result-tile-name">{p.name}</b>
+                    <span className="small muted result-tile-set">{scoped ? "" : p.setName}{p.number ? `${scoped ? "" : " · "}${p.number}` : ""}{p.rarity ? ` · ${p.rarity}` : ""}</span>
+                    <span className="result-price">{p.memberAdded ? <span className="small muted">No price data</span> : money(price)}</span>
+                  </button>
+                  <button type="button" className="btn sm primary" disabled={busy === p.id} onClick={() => add(p)}>{busy === p.id ? "Adding…" : "+ Pulled it"}</button>
+                </li>
+              );
+            })}
           </ul>
-          {results.length > shown && <button type="button" className="btn ghost sm result-more" onClick={() => setShown((n) => n + 12)}>Show more</button>}
+          {list.length > shown && <button type="button" className="btn ghost sm result-more" onClick={() => setShown((n) => n + PAGE_SIZE)}>Show more ({list.length - shown})</button>}
         </>
       )}
       {toast}

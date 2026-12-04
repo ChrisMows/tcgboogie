@@ -64,7 +64,7 @@ export default async function OpeningPage({ params, searchParams }) {
 
       <section className="panel">
         <h2>Add a card you pulled</h2>
-        <PullAdder sessionId={opening.id} isDemo={user.demo || !catalogLive()} startOpen={Boolean(sp?.new)} />
+        <PullAdder sessionId={opening.id} isDemo={user.demo || !catalogLive()} startOpen={Boolean(sp?.new)} sealed={Boolean(opening.sealedProductId)} />
       </section>
 
       <section className="panel">
