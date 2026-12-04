@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
 import ShareLink from "@/components/ShareLink";
 import { useToast } from "@/components/Toast";
@@ -442,5 +442,24 @@ export function PullAdderPanel({ startOpen, ...props }) {
         <button type="button" className="btn sm pull-add-done" onClick={() => { setOpen(false); }}>Done adding</button>
       </div>
     </section>
+  );
+}
+
+/** The Pulls list's order: a select that changes ?sort= (kept in the link, so Back returns to the same order). */
+export function OpeningsSort({ value }) {
+  const router = useRouter();
+  const path = usePathname();
+  return (
+    <label className="pull-sort">
+      <span className="sr-only">Sort openings</span>
+      <select value={value} onChange={(e) => router.replace(e.target.value === "newest" ? path : `${path}?sort=${e.target.value}`, { scroll: false })}>
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="value">Highest total value</option>
+        <option value="best">Best single card</option>
+        <option value="cards">Most cards</option>
+        <option value="name">Name A to Z</option>
+      </select>
+    </label>
   );
 }

@@ -3,15 +3,29 @@ import CardThumb from "@/components/CardThumb";
 import { cardMoney, money } from "@/lib/collection";
 import { MAX_OPENINGS, kindLabel, listOpenings } from "@/lib/pulls";
 import { requireUser } from "@/lib/session";
+import { OpeningsSort } from "@/components/Pulls";
 import { PullsOff, day } from "./parts";
 
 export const metadata = { title: "Pulls" };
 
-/** Pulls: every product the member opened, newest first, with its best cards and what they're worth. */
-export default async function PullsPage() {
+// The list's orders (?sort=): newest opened first unless the member picks another.
+const byDate = (a, b) => String(b.openedOn).localeCompare(String(a.openedOn)) || b.id - a.id;
+const SORTS = {
+  newest: byDate,
+  oldest: (a, b) => -byDate(a, b),
+  value: (a, b) => (b.value || 0) - (a.value || 0) || byDate(a, b),
+  best: (a, b) => (b.top[0]?.unitValue || 0) - (a.top[0]?.unitValue || 0) || byDate(a, b),
+  cards: (a, b) => b.cards - a.cards || byDate(a, b),
+  name: (a, b) => a.title.localeCompare(b.title) || byDate(a, b),
+};
+
+/** Pulls: every product the member opened (newest first, or another order), with its best cards and what they're worth. */
+export default async function PullsPage({ searchParams }) {
   const user = await requireUser("/app/pulls");
   if (!user.plan.pulls) return <PullsOff />;
-  const openings = await listOpenings(user.id);
+  const sp = await searchParams;
+  const sort = SORTS[sp?.sort] ? sp.sort : "newest";
+  const openings = (await listOpenings(user.id)).sort(SORTS[sort]);
   const all = openings.reduce((t, o) => ({ cards: t.cards + o.cards, value: t.value + o.value }), { cards: 0, value: 0 });
 
   return (
@@ -28,6 +42,7 @@ export default async function PullsPage() {
           <span><b>{openings.length}</b> opening{openings.length === 1 ? "" : "s"}</span>
           <span><b>{all.cards}</b> card{all.cards === 1 ? "" : "s"} pulled</span>
           <span><b>{money(all.value)}</b> in pulls</span>
+          {openings.length > 1 && <OpeningsSort value={sort} />}
         </div>
       )}
       {!openings.length ? (
