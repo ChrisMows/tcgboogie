@@ -182,8 +182,13 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
   const router = useRouter();
   const [q, setQ] = useState("");
   const [toCollection, setToCollection] = useState(false);
-  const [set, setSet] = useState(sealed ? { status: "loading", sets: [], cards: [] } : { status: "none", sets: [], cards: [] });
+  const EMPTY = { sets: [], cards: [], promoSet: null, promoCards: [], promoIds: [] };
+  const [set, setSet] = useState(sealed ? { status: "loading", ...EMPTY } : { status: "none", ...EMPTY });
   const [everySet, setEverySet] = useState(false);
+  const [allPromos, setAllPromos] = useState(false); // the whole promo set, to find a promo nobody has logged from this product
+  const promoIds = new Set(set.promoIds);
+  const shownPromos = allPromos ? set.promoCards : set.promoCards.filter((c) => promoIds.has(c.id));
+  const knownPromos = set.promoCards.filter((c) => promoIds.has(c.id));
   const scoped = set.status === "ready" && !everySet;
   // The catalog search runs only when not searching the set (and not while the set is still loading).
   const { results, error, searching } = useCatalogSearch(scoped || set.status === "loading" ? "" : q);
@@ -196,13 +201,15 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
   useEffect(() => {
     if (!sealed) return;
     let live = true;
-    pullSetCards(sessionId).then((r) => { if (live) setSet(r.cards?.length ? { status: "ready", sets: r.sets, cards: r.cards } : { status: "none", sets: [], cards: [] }); })
-      .catch(() => { if (live) setSet({ status: "none", sets: [], cards: [] }); });
+    pullSetCards(sessionId).then((r) => {
+      if (!live) return;
+      setSet(r.cards?.length ? { status: "ready", ...EMPTY, ...r, promoCards: r.promoCards || [], promoIds: r.promoIds || [] } : { status: "none", ...EMPTY });
+    }).catch(() => { if (live) setSet({ status: "none", ...EMPTY }); });
     return () => { live = false; };
   }, [sessionId, sealed]);
   useEffect(() => setShown(PAGE_SIZE), [results, q, everySet]);
 
-  const list = scoped ? filterSet(set.cards, q.trim()) : (results || []).filter((p) => p.type !== "sealed");
+  const list = scoped ? filterSet([...set.cards, ...shownPromos], q.trim()) : (results || []).filter((p) => p.type !== "sealed");
   const setNames = set.sets.map((n) => setLabel(n).name);
   const scopeLabel = setNames.length > 1 ? `${setNames[0]} (and ${setNames.slice(1).join(", ")})` : setNames[0];
 
@@ -213,6 +220,11 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
       setBusy(null);
       if (!res.ok) return show(res.error, null, "bad");
       show(`Pulled ${p.name.replace(/\s*\(.*\)$/, "")}${res.added ? " · added to your collection" : ""}`);
+      // A promo logged from this product now counts as one of its promos.
+      if (set.promoSet && p.setName === set.promoSet && !promoIds.has(p.id)) {
+        setSet((s) => ({ ...s, promoIds: [...s.promoIds, p.id] }));
+        setAllPromos(false);
+      }
       router.refresh();
     });
   };
@@ -231,6 +243,17 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
           {scoped
             ? <>Searching <b>{scopeLabel}</b> only ({set.cards.length} cards). <button type="button" className="link-btn" onClick={() => setEverySet(true)}>Search every set</button></>
             : <>Searching every set. <button type="button" className="link-btn" onClick={() => setEverySet(false)}>Only {setNames[0]}</button></>}
+        </p>
+      )}
+      {scoped && set.promoSet && (
+        <p className="pull-scope small">
+          {allPromos ? (
+            <>Showing every card in <b>{setLabel(set.promoSet).name}</b>. Tap the promo that came in your product. <button type="button" className="link-btn" onClick={() => setAllPromos(false)}>Hide them</button></>
+          ) : knownPromos.length ? (
+            <>Promos in this product: <b>{knownPromos.map((c) => c.name.replace(/\s*\(.*\)$/, "")).join(", ")}</b>. <button type="button" className="link-btn" onClick={() => setAllPromos(true)}>Another promo?</button></>
+          ) : (
+            <>Came with a promo card? <button type="button" className="link-btn" onClick={() => setAllPromos(true)}>Find it in {setLabel(set.promoSet).name}</button></>
+          )}
         </p>
       )}
       <label className="pull-collect-toggle">

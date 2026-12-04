@@ -231,3 +231,27 @@ export async function removePull(userId, cardId) {
   if (!db) return;
   await db.delete(c).where(and(eq(c.userId, userId), eq(c.id, Number(cardId))));
 }
+
+/**
+ * The promo cards members have logged from openings of one sealed product (pull_card rows from the era's promo set in
+ * openings of that product), the most-logged first: which promos the product comes with, learned from use. Only card
+ * IDs and counts leave this function, never whose openings they were. Up to 6.
+ */
+export async function promosLoggedFrom(sealedProductId, promoSetName) {
+  const id = String(sealedProductId || "");
+  if (!id || !promoSetName) return [];
+  if (!db) {
+    const d = demo();
+    const opens = new Set(d.sessions.filter((r) => r.sealedProductId === id).map((r) => r.id));
+    const counts = new Map();
+    for (const x of d.cards) if (opens.has(x.sessionId) && x.setName === promoSetName) counts.set(x.productId, (counts.get(x.productId) || 0) + 1);
+    return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([pid]) => pid);
+  }
+  try {
+    const rows = await db.select({ productId: c.productId, n: sql`count(distinct ${c.userId})::int` }).from(c)
+      .innerJoin(s, eq(s.id, c.sessionId))
+      .where(and(eq(s.sealedProductId, id), eq(c.setName, promoSetName)))
+      .groupBy(c.productId).orderBy(sql`2 desc`).limit(6);
+    return rows.map((r) => r.productId);
+  } catch { return []; }
+}

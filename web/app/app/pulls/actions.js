@@ -7,9 +7,10 @@ import { getProduct, getSetCards, listSets } from "@/lib/catalog";
 import { nmPrice } from "@/lib/collection";
 import { eraOf, setLabel } from "@/lib/sets";
 import {
-  addPull, createOpening, deleteOpening, getOpening, getPull, patchPull, removePull, setOpeningShare, setPullQuantity, updateOpening,
+  addPull, createOpening, deleteOpening, promosLoggedFrom, getOpening, getPull, patchPull, removePull, setOpeningShare, setPullQuantity, updateOpening,
 } from "@/lib/pulls";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
+import { promosInSealed } from "@/lib/sealed-contents";
 import { requireUser } from "@/lib/session";
 
 const SITE = (process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "");
@@ -150,26 +151,41 @@ function isSubset(name, of) {
  * The cards an opening's sealed product can hold: every card in its set (and the set's subsets), loaded once and
  * filtered in the browser as the member types, instead of a catalog search at every pause. Uses the saved set list
  * when there is one (shared by everyone, kept 3 days); a set nobody has loaded yet is loaded under the set-list limit.
- * Returns { sets: [names], cards: [slim cards] }, or { sets: [] } when the opening has no sealed product or set.
+ * Products that come with promos also get the era's promo set, kept apart: the browser shows only the promos the
+ * product's TCGplayer listing names (lib/sealed-contents.js; or, when that can't be read, the ones members have logged
+ * from it) as promoIds, and the whole promo set only when the member asks to find another.
+ * Returns { sets, cards, promoSet, promoCards, promoIds, promoSource }, or { sets: [] } when the opening has no sealed product or set.
  */
 export async function pullSetCards(sessionId) {
   const user = await requireUser("/app/pulls");
   if (!user.plan.pulls) return { sets: [] };
   const opening = await getOpening(user.id, sessionId);
-  const names = await setNamesFor(opening);
+  const { names, promoSet, sealed } = await setsFor(opening);
+  const slimCard = (p) => ({ id: p.id, type: "card", name: p.name, setName: p.setName, number: p.number, rarity: p.rarity || null, image: p.image || null, value: nmPrice(p) });
+  const load = async (name) => {
+    let list = await getSetCards(name, { savedOnly: true }).catch(() => null);
+    if (list === undefined && await allow("setLoad", user.id)) list = await getSetCards(name).catch(() => null);
+    return (list || []).filter((p) => p.type === "card").map(slimCard);
+  };
   const cards = [];
   const loaded = [];
   for (const name of names) {
-    let list = await getSetCards(name, { savedOnly: true }).catch(() => null);
-    if (list === undefined && await allow("setLoad", user.id)) list = await getSetCards(name).catch(() => null);
-    if (!list?.length) continue;
+    const list = await load(name);
+    if (!list.length) continue;
     loaded.push(name);
-    for (const p of list) {
-      if (p.type !== "card") continue;
-      cards.push({ id: p.id, type: "card", name: p.name, setName: p.setName, number: p.number, rarity: p.rarity || null, image: p.image || null, value: nmPrice(p) });
-    }
+    cards.push(...list);
   }
-  return { sets: loaded, cards };
+  const promoCards = promoSet ? await load(promoSet) : [];
+  // What the product's TCGplayer listing says it comes with; what members have logged from it when that can't be read.
+  let promoIds = [];
+  let promoSource = null;
+  if (promoCards.length) {
+    const listed = await promosInSealed(sealed, promoSet);
+    const have = new Set(promoCards.map((p) => p.id));
+    if (listed) { promoIds = listed.filter((id) => have.has(id)); promoSource = "listing"; }
+    if (!listed || (listed.length && !promoIds.length)) { promoIds = await promosLoggedFrom(opening.sealedProductId, promoSet); promoSource = promoIds.length ? "members" : promoSource; }
+  }
+  return { sets: loaded, cards, promoSet: promoCards.length ? promoSet : null, promoCards, promoIds, promoSource };
 }
 
 // Sealed products that come with promo cards (UPCs, collection boxes, ETBs, tins, blisters): their cards can be from
@@ -189,24 +205,26 @@ function eraPromos(all, setName) {
   return promos.sort((a, b) => (b.total || b.printedTotal || 0) - (a.total || a.printedTotal || 0))[0]?.name || null;
 }
 
-/** The set an opening's sealed product belongs to, that set's subsets, and the era's promos for products that include them. */
-async function setNamesFor(opening) {
-  if (!opening?.sealedProductId) return [];
+/** The set an opening's sealed product belongs to and that set's subsets (names), and the era's promo set for products that include promos. */
+async function setsFor(opening) {
+  const none = { names: [], promoSet: null, sealed: null };
+  if (!opening?.sealedProductId) return none;
   let sealed;
   try {
     sealed = await getProduct(opening.sealedProductId, { cachedOnly: true, anyAge: true });
     if (sealed === undefined) sealed = await getProduct(opening.sealedProductId);
   } catch { sealed = null; }
-  if (!sealed?.setName) return [];
+  if (!sealed?.setName) return none;
   const all = await listSets().catch(() => []);
   const names = [sealed.setName, ...all.map((s) => s.name).filter((n) => isSubset(n, sealed.setName))].slice(0, 3);
-  const promos = WITH_PROMOS.has(opening.productKind) ? eraPromos(all, sealed.setName) : null;
-  return [...new Set([...names, ...(promos ? [promos] : [])])];
+  const promoSet = WITH_PROMOS.has(opening.productKind) ? eraPromos(all, sealed.setName) : null;
+  return { names: [...new Set(names)], promoSet: promoSet && !names.includes(promoSet) ? promoSet : null, sealed };
 }
 
 /** A card from the opening's saved set list (no lookup), for a card that has no saved price of its own yet. */
 async function fromSavedSet(opening, id) {
-  for (const name of await setNamesFor(opening)) {
+  const { names, promoSet } = await setsFor(opening);
+  for (const name of [...names, ...(promoSet ? [promoSet] : [])]) {
     const list = await getSetCards(name, { savedOnly: true }).catch(() => null);
     const p = list?.find((c) => c.id === id);
     if (p) return p;
