@@ -3285,6 +3285,7 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 
 /* Shared opening (app/pulls/[token]): big card art for phones, opened from a text */
 .pulls-pub { max-width: 980px; padding: 28px 0 48px; }
+.pulls-pub-owner { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 4px; }
 .pulls-pub-head { text-align: center; padding: 18px 0 26px; position: relative; }
 .pulls-pub-head::before { content: ""; position: absolute; inset: -40px -10% auto; height: 260px; background: radial-gradient(ellipse at 50% 30%, rgba(211, 255, 102, 0.16), transparent 65%); pointer-events: none; z-index: -1; }
 .pulls-pub-kicker { color: var(--accent); font: 700 13px var(--font-head), sans-serif; text-transform: uppercase; letter-spacing: 0.18em; }

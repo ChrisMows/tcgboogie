@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
 import { cardMoney, money } from "@/lib/collection";
+import { getCurrentUser } from "@/lib/session";
 import { X_HANDLE } from "@/lib/social";
 import { loadShared } from "./data";
 
@@ -30,9 +31,19 @@ export default async function SharedPulls({ params }) {
   const o = await loadShared(token);
   if (!o) notFound();
   const [best, ...rest] = o.cards;
+  // The member looking at their own shared page ("View" beside the link): a way back, which a phone's home-screen
+  // app doesn't otherwise have.
+  const me = await getCurrentUser().catch(() => null);
+  const mine = Boolean(me && me.id === o.userId);
 
   return (
     <div className="wrap pulls-pub">
+      {mine && (
+        <div className="pulls-pub-owner">
+          <Link href={`/app/pulls/${o.id}`} className="btn sm">← Back to this opening</Link>
+          <span className="small muted">This is what people with the link see.</span>
+        </div>
+      )}
       <header className="pulls-pub-head">
         <span className="pulls-pub-kicker">{o.who}&apos;s pulls</span>
         <h1>{o.title}</h1>

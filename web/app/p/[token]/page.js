@@ -5,6 +5,7 @@ import { effectivePlanKey, effectiveTier } from "@/lib/access";
 import { avatarFor, initials } from "@/lib/avatar";
 import { loadPictures, pictureFor } from "@/lib/card-images";
 import { loadProducts } from "@/lib/portfolio";
+import { getCurrentUser } from "@/lib/session";
 import { firstName, signatureCards } from "@/lib/showcase";
 import * as store from "@/lib/store";
 
@@ -25,9 +26,16 @@ export default async function SharedProfile({ params }) {
   const avatar = avatarFor(owner);
   const premium = effectiveTier(owner) === "premium";
   const name = firstName(owner.name);
+  const me = await getCurrentUser().catch(() => null); // the member viewing their own link gets a way back
 
   return (
     <div className="wrap shared-prof">
+      {me && me.id === owner.id && (
+        <div className="pulls-pub-owner">
+          <Link href="/app/profile" className="btn sm">← Back to my profile</Link>
+          <span className="small muted">This is what people with the link see.</span>
+        </div>
+      )}
       <section className="prof-head">
         <div className="prof-face">
           <span className="avatar-btn prof-avatar" aria-hidden="true">
