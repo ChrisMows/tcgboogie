@@ -10,6 +10,8 @@ import { eraOf, setLabel } from "@/lib/sets";
 import { toppsSetByName, toppsSetCards } from "@/lib/topps";
 import { tcgGameOfSet, tcgSetByName } from "@/lib/tcg-games";
 import SortPicker from "@/components/SortPicker";
+import SetSealed from "@/components/SetSealed";
+import { setSealedPriced } from "@/lib/sealed-contents";
 import { readSort, shortName, sortSetCards } from "@/lib/set-sort";
 
 const SITE = (process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "");
@@ -60,6 +62,8 @@ export default async function PublicSet({ params, searchParams }) {
   const total = (cards || []).reduce((s, c) => s + (nmPrice(c) ?? 0), 0);
   const cardHref = (id) => (user ? `/app/cards/${id}` : `/login?next=${encodeURIComponent(`/app/cards/${id}`)}`);
   const top = (cards || []).filter((c) => nmPrice(c)).sort((a, b) => nmPrice(b) - nmPrice(a)).slice(0, 3);
+  // Sealed products with TCGplayer's market price: free to show (Pokémon from TCGCSV, Star Wars and Lorcana saved daily).
+  const sealed = topps ? null : tcg ? await tcg.game.setCards(name, { sealed: true }).catch(() => null) : await setSealedPriced(name);
 
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 40 }}>
@@ -108,6 +112,14 @@ export default async function PublicSet({ params, searchParams }) {
               <p className="hint">{tcg ? "Near Mint prices from TCGplayer, updated once a day." : "Near Mint prices from recent TCGplayer sales, plus eBay sales we verify ourselves."}{user || tcg ? "" : " Sign in to open a card's graded values and sales."}</p>
             </>
           )}
+
+      {sealed?.length > 0 && (
+        <section className="panel pub-set-sealed" id="sealed">
+          <h2>Sealed products</h2>
+          <SetSealed items={sealed} hrefFor={cardHref} />
+          <p className="hint" style={{ marginBottom: 0 }}>Market prices from TCGplayer, updated once a day.{user ? " Open a product to add it to your collection, wishlist it, or set a price alert." : ""}</p>
+        </section>
+      )}
     </div>
   );
 }

@@ -20,6 +20,7 @@ const GROUPS_MS = DAY;
 
 const mem = globalThis.__tcgSealedPromos ?? (globalThis.__tcgSealedPromos = { groups: null, groupsAt: 0, products: new Map() });
 mem.groupProducts ||= new Map(); // groupId -> { at, list }: a set's TCGCSV products, kept a day
+mem.groupPrices ||= new Map(); // groupId -> { at, byId }: TCGplayer market prices, kept a day
 
 async function csv(path) {
   await new Promise((w) => setTimeout(w, 120)); // TCGCSV asks for a pause between requests
@@ -164,4 +165,33 @@ export async function listedSealedProduct(id, name, sets) {
     } catch { /* try the next */ }
   }
   return null;
+}
+
+/**
+ * A Pokémon set's sealed products with TCGplayer's market price, for the set pages: free (TCGCSV, 2 requests a set,
+ * kept a day), complete (the price service's set list stops at 50) and new releases included. Priciest first, cases
+ * and displays (several boxes) after the boxes themselves. null when TCGCSV doesn't answer or has no such set.
+ */
+export async function setSealedPriced(setName) {
+  try {
+    const g = await groupId(setName);
+    if (!g) return null;
+    const list = await setSealedListed(setName);
+    let hit = mem.groupPrices.get(g);
+    if (!hit || Date.now() - hit.at > GROUPS_MS) {
+      const byId = new Map();
+      for (const r of await csv(`/${g}/prices`)) {
+        const v = r.marketPrice ?? r.midPrice ?? null;
+        if (Number.isFinite(v) && v > 0 && !byId.has(String(r.productId))) byId.set(String(r.productId), v);
+      }
+      hit = { at: Date.now(), byId };
+      mem.groupPrices.set(g, hit);
+      if (mem.groupPrices.size > 40) mem.groupPrices.delete(mem.groupPrices.keys().next().value);
+    }
+    const multi = (p) => /\b(case|display)\b/i.test(p.name);
+    return list.map((p) => ({ ...p, prices: { market: hit.byId.get(p.id) ?? null } }))
+      .sort((a, b) => multi(a) - multi(b) || (b.prices.market ?? 0) - (a.prices.market ?? 0) || a.name.localeCompare(b.name));
+  } catch {
+    return null;
+  }
 }

@@ -2,8 +2,9 @@ import { eraOf, setLabel } from "@/lib/sets";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SetGrid from "@/components/SetGrid";
-import CardThumb from "@/components/CardThumb";
 import CardRequest from "@/components/CardRequest";
+import SetSealed from "@/components/SetSealed";
+import { setSealedPriced } from "@/lib/sealed-contents";
 import { memberCardsInSet } from "@/lib/member-cards";
 import { toppsSetByName, toppsSetCards } from "@/lib/topps";
 import { tcgSetByName } from "@/lib/tcg-games";
@@ -42,9 +43,11 @@ export default async function SetPage({ params, searchParams }) {
   const missing = (cards || []).filter((c) => !owned[c.id]);
   const toComplete = missing.reduce((s, c) => s + (nmPrice(c) ?? 0), 0);
   const have = (cards || []).length - missing.length;
-  // Sealed products load on request (they cost credits the first time anyone opens them for this set).
-  const showSealed = !topps && (await searchParams)?.sealed === "1";
-  const sealed = !showSealed ? null : tcg ? await tcg.game.setCards(name, { sealed: true }) : await getSetSealed(name).catch(() => null);
+  // Sealed products: Star Wars and Lorcana from their own saved copy; Pokémon from TCGplayer's listings (free, every
+  // product, lib/sealed-contents.js). Only if those don't answer, the price service's list, on request (it costs credits).
+  const listed = topps || tcg ? null : await setSealedPriced(name);
+  const showSealed = !topps && (Boolean(tcg) || Boolean(listed) || (await searchParams)?.sealed === "1");
+  const sealed = !showSealed ? null : tcg ? await tcg.game.setCards(name, { sealed: true }) : listed || await getSetSealed(name).catch(() => null);
   const ownedSealed = new Set(items.filter((it) => it.list === "owned" && it.productType === "sealed").map((it) => it.productId));
 
   return (
@@ -86,15 +89,7 @@ export default async function SetPage({ params, searchParams }) {
             ) : sealed.length === 0 ? (
               <p className="muted" style={{ margin: 0 }}>No sealed products listed for this set.</p>
             ) : (
-              <div className="sealed-list">
-                {sealed.map((p) => (
-                  <Link key={p.id} href={`/app/cards/${encodeURIComponent(p.id)}`} className="sealed-row">
-                    <CardThumb item={p} width={52} />
-                    <span className="sealed-name"><b>{p.name}</b>{ownedSealed.has(p.id) && <span className="badge good">You own it</span>}</span>
-                    <b>{p.prices.market ? money(p.prices.market) : "—"}</b>
-                  </Link>
-                ))}
-              </div>
+              <SetSealed items={sealed} owned={ownedSealed} hrefFor={(id) => `/app/cards/${encodeURIComponent(id)}`} />
             )}
             <p className="hint" style={{ marginBottom: 0 }}>Open a product to add it to your collection, wishlist it, or set a price alert.</p>
             {showSealed && !user.demo && !tcg && <CardRequest query={`${setLabel(name).name} sealed`} kind="sealed" label="Missing a sealed product from this set? Request it →" />}
