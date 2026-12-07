@@ -29,13 +29,23 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
   const router = useRouter();
   const [locking, startLock] = useTransition();
 
-  // Lock (components/CollectionLockBar.js shows the state): no PIN yet walks through setting one; unlocked locks now;
-  // locked opens the PIN box.
-  const lockAction = !lock?.enabled
-    ? { key: "lock", label: "Lock", icon: "🔒", panel: true }
-    : lock.locked
-      ? { key: "lock", label: "Unlock", icon: "🔓", onClick: openUnlock }
-      : { key: "lock", label: locking ? "Locking…" : "Lock", icon: "🔒", onClick: () => startLock(async () => { await lockNowAction(); router.refresh(); }) };
+  // Lock sits with the eye (Hide value) under the total: both change this view rather than open a feature. No PIN yet:
+  // walks through setting one (the panel under the actions); unlocked: locks now; locked: opens the PIN box
+  // (components/CollectionLockBar.js).
+  const locked = Boolean(lock?.enabled && lock.locked);
+  const lockClick = !lock?.enabled ? () => toggle("lock")
+    : locked ? openUnlock
+      : () => startLock(async () => { await lockNowAction(); router.refresh(); });
+  const lockTitle = !lock?.enabled ? "Lock your collection with a PIN" : locked ? "Collection locked: tap to unlock" : "Lock your collection now";
+  const lockBtn = (
+    <button type="button" className={`hide-values-btn icon-only lock-btn ${locked ? "is-locked" : ""}`} onClick={lockClick} disabled={locking}
+      aria-pressed={locked} aria-expanded={!lock?.enabled ? open === "lock" : undefined} title={lockTitle} aria-label={lockTitle}>
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d={locked ? "M8 11V8a4 4 0 0 1 8 0v3" : "M8 11V8a4 4 0 0 1 7.5-2"} />
+      </svg>
+    </button>
+  );
 
   // Alphabetical (Add cards stays first while it reads "Done").
   const actions = [
@@ -46,9 +56,6 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
       ? { key: "export", label: "Export", icon: "⤓", href: "/app/collection/export", download: true }
       : { key: "export", label: "Export", icon: "🔒", href: "/app/premium?from=export" },
     { key: "finder", label: "Grade & Flip", icon: plan?.gradingFinder ? "🔎" : "🔒", href: "/app/grade-and-flip" },
-    lockAction,
-    ...(plan?.pulls === false ? [] : [{ key: "pulls", label: "Pulls", icon: "🎴", href: "/app/pulls" }]), // log what you pulled from each opening
-    { key: "sets", label: "Sets", icon: "▦", href: "/app/collection/sets" },
     { key: "movers", label: "Top Movers", icon: "📈", href: "/app/collection/movers" },
     { key: "trade", label: "Trade Analyzer", icon: tradeAllowed ? "⇄" : "🔒", href: "/app/collection/trade" },
     { key: "grading", label: "Worth Grading?", icon: "💎", href: "/app/collection/grading" },
@@ -61,12 +68,13 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
             The dial needs no "Collection value" label; the plain number without a dial keeps it. */}
         {summary.ranged > 0 ? (
           <ValueDial low={summary.low} value={summary.value} high={summary.high} ranged={summary.ranged} copies={summary.copies - summary.unpriced}
-            extra={<HideValues className="icon-only" />} />
+            extra={<><HideValues className="icon-only" />{lockBtn}</>} />
         ) : (
           <><div className="small muted">Collection value</div>
           <div className="coll-hero-value-row">
             <div className="coll-hero-value sensitive">{money(summary.value)}</div>
             <HideValues className="icon-only" />
+            {lockBtn}
           </div></>
         )}
         {/* Price moves only: cards you added don't count as gains (lib/collection.js marketChange). */}
@@ -98,7 +106,6 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
         {actions.map((a) => {
           const inner = (<><span className="coll-action-icon" aria-hidden="true">{a.icon}</span><span className="coll-action-label">{a.label}</span></>);
           const cls = `coll-action ${a.primary ? "primary" : ""} ${open === a.key ? "on" : ""}`;
-          if (a.onClick) return <button key={a.key} type="button" className={cls} onClick={a.onClick} disabled={locking}>{inner}</button>;
           if (a.panel) return <button key={a.key} type="button" className={cls} aria-expanded={open === a.key} onClick={() => toggle(a.key)}>{inner}</button>;
           if (a.download) return <a key={a.key} className={cls} href={a.href} download>{inner}</a>;
           return <Link key={a.key} className={cls} href={a.href}>{inner}</Link>;

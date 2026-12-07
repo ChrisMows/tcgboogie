@@ -22,6 +22,8 @@ export default function CollectionLockSetup({ onClose }) {
   const [state, save, saving] = useActionState(savePinAction, null);
   const input = useRef(null);
 
+  const box = useRef(null);
+  useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, []); // opened from the padlock above
   useEffect(() => { if (step > 1) input.current?.focus(); }, [step]);
   useEffect(() => {
     if (state?.ok) { router.refresh(); onClose?.(); }
@@ -50,7 +52,7 @@ export default function CollectionLockSetup({ onClose }) {
   );
 
   return (
-    <div className="panel coll-pop lock-setup">
+    <div className="panel coll-pop lock-setup" ref={box}>
       <div className="lock-setup-steps" aria-hidden="true">
         {[1, 2, 3].map((n) => <span key={n} className={n <= step ? "on" : ""} />)}
       </div>
