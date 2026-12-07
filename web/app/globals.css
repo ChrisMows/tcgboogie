@@ -3404,3 +3404,21 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .lock-setup-buttons .btn { flex: none; }
 /* Collection page: the lock beside Hide value (components/CollectionHero.js) */
 .lock-btn.is-locked { color: var(--warn); border-color: rgba(210, 153, 34, 0.55); background: var(--warn-soft); }
+/* PIN keypad (components/PinPad.js): the unlock box and the first-time PIN setup */
+.pin-pad { width: 100%; max-width: 252px; outline: none; border-radius: 14px; padding: 4px; }
+.pin-pad:focus-visible { box-shadow: 0 0 0 2px var(--accent-soft); }
+.pin-dots { display: flex; justify-content: center; gap: 16px; margin: 6px 0 14px; }
+.pin-dots span { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-strong); transition: background 0.12s, border-color 0.12s; }
+.pin-dots span.on { background: var(--accent); border-color: var(--accent); }
+.pin-dots.shake { animation: pin-shake 0.36s; }
+.pin-dots.shake span { border-color: var(--bad); }
+@keyframes pin-shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.pin-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pin-key { height: 54px; border-radius: 14px; border: 1px solid var(--border-strong); background: var(--panel-3); color: var(--text); font: inherit; font-size: 22px; font-weight: 600; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.pin-key:hover:not(:disabled) { border-color: var(--accent); }
+.pin-key:active:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.pin-key:disabled { opacity: 0.4; cursor: default; }
+.pin-key-fn { font-size: 14px; font-weight: 500; background: transparent; border-color: transparent; color: var(--muted); }
+.pin-key-fn:disabled { opacity: 0; }
+.lock-bar .lock-pin-form { flex-direction: column; align-items: center; }
+.lock-setup .pin-pad { margin: 6px auto 0; }

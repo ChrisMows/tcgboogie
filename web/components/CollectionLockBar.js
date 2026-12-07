@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { lockNowAction, unlockCollectionAction } from "@/app/app/collection/lock-actions";
 import { ForgotPin, PinError } from "@/components/ForgotPin";
-import { PIN_LENGTH, UNLOCK_EVENT } from "@/lib/collection-lock-text";
+import PinPad from "@/components/PinPad";
+import { UNLOCK_EVENT } from "@/lib/collection-lock-text";
 
 const time = (ms) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
@@ -18,6 +19,8 @@ export default function CollectionLockBar({ enabled, locked, until }) {
   const [open, setOpen] = useState(false);
   const [state, unlock, unlocking] = useActionState(unlockCollectionAction, null);
   const [locking, start] = useTransition();
+  const [, startUnlock] = useTransition();
+  const [pin, setPin] = useState("");
   const input = useRef(null);
   const bar = useRef(null);
 
@@ -36,10 +39,18 @@ export default function CollectionLockBar({ enabled, locked, until }) {
 
   useEffect(() => { if (open) input.current?.focus(); }, [open]);
 
-  // Unlocked: refresh the page so every button works.
+  // Unlocked: refresh the page so every button works. A wrong PIN: the dots shake and empty for another go.
   useEffect(() => {
+    if (state?.ok || state?.error) setPin(""); // never left filled in for next time
     if (state?.ok) { setOpen(false); router.refresh(); }
   }, [state, router]);
+
+  // The 4th digit checks the PIN straight away.
+  const check = (full) => {
+    const data = new FormData();
+    data.set("pin", full);
+    startUnlock(() => unlock(data));
+  };
 
   // The hour is up: show the locked bar again.
   useEffect(() => {
@@ -70,15 +81,11 @@ export default function CollectionLockBar({ enabled, locked, until }) {
         {!open && <button type="button" className="btn sm primary" onClick={() => setOpen(true)}>Unlock</button>}
       </div>
       {open && (<>
-        <form action={unlock} className="lock-pin-form">
-          <label className="sr-only" htmlFor="lock-bar-pin">PIN</label>
-          <input
-            ref={input} id="lock-bar-pin" name="pin" type="password" inputMode="numeric" pattern={`\\d{${PIN_LENGTH}}`} maxLength={PIN_LENGTH}
-            autoComplete="off" placeholder={`${PIN_LENGTH}-digit PIN`} className="pin-input" required
-          />
-          <button className="btn sm primary" disabled={unlocking}>{unlocking ? "Checking…" : "Unlock"}</button>
-          <button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
-        </form>
+        <div className="lock-pin-form">
+          <div className="small muted">{unlocking ? "Checking…" : "Enter your PIN"}</div>
+          <PinPad ref={input} value={pin} onChange={setPin} onComplete={check} disabled={unlocking} label="Your PIN" shake={Boolean(state?.error) && !pin} />
+          <button type="button" className="btn sm ghost" onClick={() => { setOpen(false); setPin(""); }}>Cancel</button>
+        </div>
         {/* Outside the PIN form: Forgot PIN is a form of its own. */}
         <PinError state={state} />
         <div className="lock-bar-foot">
