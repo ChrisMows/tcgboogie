@@ -52,6 +52,24 @@ export default function CollectionLockBar({ enabled, locked, until }) {
     startUnlock(() => unlock(data));
   };
 
+  // Unlocked: a short note ("unlocked until 2:09 PM"), shown once per unlock for a few seconds, then gone. The padlock on
+  // the collection page locks again sooner; the locked bar comes back on its own when the hour is up.
+  const [showUnlocked, setShowUnlocked] = useState(false);
+  const [fading, setFading] = useState(false);
+  useEffect(() => {
+    if (!enabled || locked || !until) { setShowUnlocked(false); return; }
+    const key = `tcgb-unlock-shown-${until}`;
+    try { if (sessionStorage.getItem(key)) return; } catch { /* storage blocked: show it each page */ }
+    setFading(false);
+    setShowUnlocked(true);
+    const fade = setTimeout(() => setFading(true), 3500);
+    const hide = setTimeout(() => {
+      setShowUnlocked(false);
+      try { sessionStorage.setItem(key, "1"); } catch { /* ignore */ }
+    }, 4000);
+    return () => { clearTimeout(fade); clearTimeout(hide); };
+  }, [enabled, locked, until]);
+
   // The hour is up: show the locked bar again.
   useEffect(() => {
     if (locked || !until) return;
@@ -64,8 +82,9 @@ export default function CollectionLockBar({ enabled, locked, until }) {
   if (!enabled) return null;
 
   if (!locked) {
+    if (!showUnlocked) return null;
     return (
-      <div className="lock-bar unlocked" ref={bar}>
+      <div className={`lock-bar unlocked ${fading ? "fading" : ""}`} ref={bar} role="status">
         <span>🔓 Collection unlocked{until ? <> until {time(until)}</> : null}</span>
         <button type="button" className="btn sm" disabled={locking} onClick={() => start(async () => { await lockNowAction(); router.refresh(); })}>
           🔒 Lock now

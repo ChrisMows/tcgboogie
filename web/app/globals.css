@@ -3422,3 +3422,5 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .pin-key-fn:disabled { opacity: 0; }
 .lock-bar .lock-pin-form { flex-direction: column; align-items: center; }
 .lock-setup .pin-pad { margin: 6px auto 0; }
+.lock-bar.unlocked { transition: opacity 0.5s; }
+.lock-bar.unlocked.fading { opacity: 0; }
