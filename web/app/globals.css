@@ -3393,3 +3393,12 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .lock-bar-foot .hint { margin: 0; }
 .forgot-pin { display: inline; }
 .forgot-pin .err, .forgot-pin .small { display: block; margin-top: 4px; }
+/* Collection page → Lock, first time: setting a PIN (components/CollectionLockSetup.js) */
+.lock-setup { max-width: 460px; margin: 0 auto 18px; }
+.lock-setup h3 { margin: 6px 0 6px; }
+.lock-setup .pin-input { margin: 4px 0 2px; }
+.lock-setup-steps { display: flex; gap: 6px; }
+.lock-setup-steps span { flex: 1; height: 3px; border-radius: 2px; background: var(--border); }
+.lock-setup-steps span.on { background: var(--accent); }
+.lock-setup-buttons { gap: 8px; margin-top: 12px; justify-content: flex-start; }
+.lock-setup-buttons .btn { flex: none; }

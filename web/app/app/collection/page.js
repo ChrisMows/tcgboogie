@@ -5,6 +5,7 @@ import CollectionHero from "@/components/CollectionHero";
 import CollectionView from "@/components/CollectionView";
 import FeatureIntro from "@/components/FeatureIntro";
 import { catalogLive } from "@/lib/catalog";
+import { lockState } from "@/lib/collection-lock";
 import { GRADING_BINDER, chartSeries, marketChange, ownedCounts, unitValue } from "@/lib/collection";
 import { loadCollection } from "@/lib/portfolio";
 import { quotaStatus } from "@/lib/quota";
@@ -16,6 +17,7 @@ export const metadata = { title: "Collection" };
 
 export default async function CollectionPage({ searchParams }) {
   const user = await requireUser();
+  const lock = await lockState(user.id).catch(() => ({ enabled: false, locked: false, until: null })); // the Lock button
   const sp = await searchParams;
   const tab = sp?.tab === "wishlist" ? "wishlist" : sp?.tab === "binders" ? "binders" : "owned";
   const adding = sp?.add === "1";
@@ -59,7 +61,7 @@ export default async function CollectionPage({ searchParams }) {
       {intro && <FeatureIntro card={intro} />}
       <CollectionHero summary={summary} day={day} week={week} sinceVisit={sinceVisit} changes={changes} adding={adding} exportAllowed={!!user.plan.collectionExport} tradeAllowed={!!user.plan.tradeAnalyzer}
         chart={chartSeries(c.snapshots, null)} historyDays={user.plan.collectionHistoryDays} plan={user.plan} prefs={c.prefs}
-        hasCards={c.owned.length > 0} />
+        hasCards={c.owned.length > 0} lock={lock} />
 
       {hit > 0 && (
         <Link href="/app/watches" className="notice coll-alert-hit">

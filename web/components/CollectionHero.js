@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { lockNowAction } from "@/app/app/collection/lock-actions";
+import CollectionLockSetup from "@/components/CollectionLockSetup";
+import { openUnlock } from "@/lib/collection-lock-text";
 import CollectionAlerts from "@/components/CollectionAlerts";
 import HideValues from "@/components/HideValues";
 import ValueDial from "@/components/ValueDial";
@@ -19,9 +23,19 @@ const sinceLabel = (day) => {
  * Collection page top: the total, front and center, then a row of round actions in alphabetical order. Alerts and the
  * value chart open in a panel right under the row (one at a time); the chart is open to start with.
  */
-export default function CollectionHero({ summary, day, week, sinceVisit, changes, adding, exportAllowed, tradeAllowed = true, chart, historyDays, plan, prefs, hasCards }) {
-  const [open, setOpen] = useState(hasCards ? "chart" : null); // "alerts" | "chart"; the chart starts open
+export default function CollectionHero({ summary, day, week, sinceVisit, changes, adding, exportAllowed, tradeAllowed = true, chart, historyDays, plan, prefs, hasCards, lock }) {
+  const [open, setOpen] = useState(hasCards ? "chart" : null); // "alerts" | "chart" | "lock"; the chart starts open
   const toggle = (k) => setOpen((o) => (o === k ? null : k));
+  const router = useRouter();
+  const [locking, startLock] = useTransition();
+
+  // Lock (components/CollectionLockBar.js shows the state): no PIN yet walks through setting one; unlocked locks now;
+  // locked opens the PIN box.
+  const lockAction = !lock?.enabled
+    ? { key: "lock", label: "Lock", icon: "🔒", panel: true }
+    : lock.locked
+      ? { key: "lock", label: "Unlock", icon: "🔓", onClick: openUnlock }
+      : { key: "lock", label: locking ? "Locking…" : "Lock", icon: "🔒", onClick: () => startLock(async () => { await lockNowAction(); router.refresh(); }) };
 
   // Alphabetical (Add cards stays first while it reads "Done").
   const actions = [
@@ -32,6 +46,7 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
       ? { key: "export", label: "Export", icon: "⤓", href: "/app/collection/export", download: true }
       : { key: "export", label: "Export", icon: "🔒", href: "/app/premium?from=export" },
     { key: "finder", label: "Grade & Flip", icon: plan?.gradingFinder ? "🔎" : "🔒", href: "/app/grade-and-flip" },
+    lockAction,
     ...(plan?.pulls === false ? [] : [{ key: "pulls", label: "Pulls", icon: "🎴", href: "/app/pulls" }]), // log what you pulled from each opening
     { key: "sets", label: "Sets", icon: "▦", href: "/app/collection/sets" },
     { key: "movers", label: "Top Movers", icon: "📈", href: "/app/collection/movers" },
@@ -83,6 +98,7 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
         {actions.map((a) => {
           const inner = (<><span className="coll-action-icon" aria-hidden="true">{a.icon}</span><span className="coll-action-label">{a.label}</span></>);
           const cls = `coll-action ${a.primary ? "primary" : ""} ${open === a.key ? "on" : ""}`;
+          if (a.onClick) return <button key={a.key} type="button" className={cls} onClick={a.onClick} disabled={locking}>{inner}</button>;
           if (a.panel) return <button key={a.key} type="button" className={cls} aria-expanded={open === a.key} onClick={() => toggle(a.key)}>{inner}</button>;
           if (a.download) return <a key={a.key} className={cls} href={a.href} download>{inner}</a>;
           return <Link key={a.key} className={cls} href={a.href}>{inner}</Link>;
@@ -90,6 +106,7 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
       </nav>
 
       {open === "alerts" && <CollectionAlerts plan={plan} prefs={prefs} />}
+      {open === "lock" && !lock?.enabled && <CollectionLockSetup onClose={() => setOpen(null)} />}
       {open === "chart" && (
         <div className="panel coll-chart coll-pop">
           {hasCards ? <ValueChart points={chart} historyDays={historyDays} profit={summary} changes={changes} hideable shared />
