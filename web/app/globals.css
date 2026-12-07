@@ -700,7 +700,7 @@ a.deal-tile:hover { text-decoration: none; transform: translateY(-3px); border-c
 .stepper.xs > span { min-width: 24px; font-size: 13px; }
 
 /* toast */
-.app-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; background: #1b222c; border: 1px solid var(--accent); color: var(--text); border-radius: 10px; padding: 12px 16px; box-shadow: 0 15px 40px #000a; font-size: 14px; max-width: min(560px, calc(100vw - 32px)); }
+.app-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 14px; background: #1b222c; border: 1px solid var(--accent); color: var(--text); border-radius: 10px; padding: 12px 16px; box-shadow: 0 15px 40px #000a; font-size: 14px; width: max-content; max-width: min(560px, calc(100vw - 32px)); }
 .app-toast.bad { border-color: var(--bad); }
 .app-toast a, .app-toast button { color: var(--accent); font-weight: 700; white-space: nowrap; background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
 
@@ -3373,3 +3373,23 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
   .set-kinds { grid-template-columns: repeat(4, 1fr); }
   .set-kinds svg { width: 22px; height: 22px; }
 }
+
+/* Collection lock (components/CollectionLockBar.js, components/CollectionLockSettings.js) */
+.lock-bar { border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel-2); padding: 8px 12px; margin-bottom: 14px; font-size: 14px; }
+.lock-bar.unlocked { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--muted); }
+.lock-bar.locked { border-color: rgba(210, 153, 34, 0.4); background: var(--warn-soft); }
+.lock-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.lock-pin-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lock-pin-form .err, .lock-pin-form .hint { flex-basis: 100%; margin-top: 0; }
+.pin-input { width: 8.5em !important; flex: none; letter-spacing: 0.35em; text-align: center; font-variant-numeric: tabular-nums; }
+.lock-settings form { margin-top: 12px; }
+.lock-settings .pin-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.lock-settings .pin-row > div { flex: none; }
+.pin-input::placeholder { letter-spacing: normal; }
+.lock-settings .row > .btn { flex: none; }
+.lock-bar .pin-error { margin-top: 8px; }
+.lock-bar .pin-error .err { margin-top: 0; }
+.lock-bar-foot { display: flex; align-items: baseline; gap: 6px 12px; flex-wrap: wrap; margin-top: 6px; }
+.lock-bar-foot .hint { margin: 0; }
+.forgot-pin { display: inline; }
+.forgot-pin .err, .forgot-pin .small { display: block; margin-top: 4px; }

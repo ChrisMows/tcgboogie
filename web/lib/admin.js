@@ -294,6 +294,17 @@ export async function recentAdminLog(limit = 20) {
   return db.select().from(adminLog).orderBy(desc(adminLog.at)).limit(limit);
 }
 
+/** Record an admin action on a member that isn't a change to their user row (Admin changes, and Logs). */
+export async function logMemberAction(admin, member, action, details = {}) {
+  if (!db) {
+    g.__tcgDemoLog ||= [];
+    g.__tcgDemoLog.unshift({ id: Date.now(), adminEmail: admin.email, targetUserId: member.id, targetEmail: member.email, action, details, at: new Date() });
+    return;
+  }
+  await db.insert(adminLog).values({ adminEmail: admin.email, targetUserId: member.id, targetEmail: member.email, action, details });
+  await log("admin", "info", `${admin.email}: ${action.replace(/_/g, " ")} for ${member.email}`, details, member.id);
+}
+
 /** Change a member and record it in the admin log. */
 export async function updateMember(admin, id, fields, action, details) {
   if (!db) {

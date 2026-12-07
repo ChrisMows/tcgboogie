@@ -10,6 +10,7 @@ import { addItem, changeQuantity, dealAlertForCard, editItem, moveToCollection, 
 import { CONDITIONS, GRADERS, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, unitValue } from "@/lib/collection";
 import AlertSheet from "@/components/AlertSheet";
 import DealSheet from "@/components/DealSheet";
+import { LOCKED_MESSAGE, openUnlock } from "@/lib/collection-lock-text";
 
 /** What a member's price alert on this card says, on its button: "Alert at $40", "Alert on new highs"... */
 export const alertLabel = (watch) => (watch.mode === "high" ? "Alert on new highs" : watch.mode === "low" ? "Alert on new lows"
@@ -64,7 +65,12 @@ const showPop = (el) => {
   el.style.maxHeight = `${Math.max(280, Math.min(620, up ? above : below))}px`;
 };
 
-const Err = ({ msg }) => (msg ? <div className="err">{msg}</div> : null);
+const Err = ({ msg }) => (msg ? (
+  <div className="err">
+    {msg}
+    {msg === LOCKED_MESSAGE && <> <button type="button" className="link-btn" onClick={openUnlock}>🔓 Unlock</button></>}
+  </div>
+) : null);
 
 /** A copy's name in the box: "PSA 10", "Raw · Near Mint", "Sealed". */
 const copyName = (it) => (it.kind === "graded" ? gradeName(it.grader, it.grade) : it.kind === "sealed" ? "Sealed" : `Raw · ${it.condition || "Near Mint"}`);

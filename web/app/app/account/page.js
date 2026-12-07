@@ -3,6 +3,8 @@ import Link from "next/link";
 import { XCheckout } from "@/components/XEvents";
 import { DISCORD_INVITE } from "@/lib/social";
 import RevealSetting from "@/components/RevealSetting";
+import CollectionLockSettings from "@/components/CollectionLockSettings";
+import { lockState, validResetToken } from "@/lib/collection-lock";
 import { enabledProviders } from "@/auth";
 import { demoMode, requireUser } from "@/lib/session";
 import { redirect } from "next/navigation";
@@ -63,6 +65,10 @@ export default async function Account({ searchParams }) {
   const user = await requireUser();
   const premiumPerks = planHighlights(await effectivePlans()).premium; // what Premium adds, as Admin → Features set it
   const params = await searchParams;
+  const lock = await lockState(user.id).catch(() => ({ enabled: false }));
+  // Forgot PIN: the emailed link's token, shown as a "Turn off the lock" button only while it's still good.
+  const lockToken = typeof params?.lockreset === "string" ? params.lockreset.slice(0, 200) : null;
+  const lockReset = lockToken && lock.enabled && await validResetToken(user.id, lockToken).catch(() => false) ? lockToken : null;
   const premium = user.tier === "premium";
   const paid = user.ultra ? PLANS.ultra : PLANS.premium; // the plan this member's subscription is on
   const canDiscord = user.plan.watchAlertChannels.includes("discord"); // Admin → Features
@@ -447,6 +453,8 @@ export default async function Account({ searchParams }) {
         </p>
         <RevealSetting />
       </div>
+
+      <CollectionLockSettings enabled={lock.enabled} email={user.email} resetToken={lockReset} resetProblem={Boolean(lockToken && !lockReset)} />
 
       <div className="panel" id="delete" style={{ borderColor: "rgba(248,81,73,0.35)" }}>
         <h2>Delete account</h2>

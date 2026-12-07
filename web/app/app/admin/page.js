@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ebaySearch } from "@/lib/ebay-link";
-import { connectStripe, grantComp, moveSubscribers, removeMemberPhone, renameMember, revokeComp, sendReleaseEmail, setPlan, testAlert, testRecap, testReleaseEmail } from "./actions";
+import { adminRemoveCollectionLock, connectStripe, grantComp, moveSubscribers, removeMemberPhone, renameMember, revokeComp, sendReleaseEmail, setPlan, testAlert, testRecap, testReleaseEmail } from "./actions";
 import { RELEASES } from "@/lib/release-notes";
 import { releaseEmailStatus } from "@/lib/release-email";
 import AdminFeatures from "@/components/AdminFeatures";
@@ -23,6 +23,7 @@ import { featureMap } from "@/lib/feature-map";
 import { FEATURES, LIMITS, PLANS } from "@/lib/plans";
 import { settingsSummary } from "@/lib/settings-backup";
 import { ago, memberCounts, memberDetail, recentAdminLog, requireAdmin, searchMembers, systemStatus } from "@/lib/admin";
+import { hasLock } from "@/lib/collection-lock";
 
 export const metadata = { title: "Admin", robots: { index: false } };
 
@@ -38,9 +39,12 @@ const DONE = {
   baddate: ["bad", "Pick a date in the future."],
   badlength: ["bad", "Pick how long to grant Premium for."],
   missing: ["bad", "That member no longer exists."],
+  lockoff: ["good", "Collection lock turned off. They've been emailed that it was turned off by support."],
+  lockoff_nomail: ["warn", "Collection lock turned off, but the email to them didn't go out (demo, or see Logs). Let them know it's off."],
+  nolock: ["", "That member's collection isn't locked."],
 };
 const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—");
-const ACTIONS = { grant_comp: "Granted complimentary Premium", revoke_comp: "Removed complimentary Premium", set_plan: "Changed plan", rename: "Renamed", remove_phone: "Removed phone number", features: "Changed features", card_request: "Card request", x_post: "Posted to X" };
+const ACTIONS = { grant_comp: "Granted complimentary Premium", revoke_comp: "Removed complimentary Premium", set_plan: "Changed plan", rename: "Renamed", remove_phone: "Removed phone number", features: "Changed features", card_request: "Card request", x_post: "Posted to X", collection_lock_off: "Turned off collection lock" };
 
 function PlanBadge({ m, compact }) {
   if (compact) return m.comp ? <span className="badge accent">Comp{m.compUnlimited ? " ∞" : ""}</span> : m.effective === "premium" ? <span className="badge good">{m.ultra ? "Ultra" : "Premium"}</span> : <span className="badge">Free</span>;
@@ -183,6 +187,7 @@ async function Status({ ping, test, why, stripe, recap, backup }) {
 
 async function Members({ q, userId, done }) {
   const [list, member] = await Promise.all([searchMembers(q), userId ? memberDetail(userId) : null]);
+  const locked = member ? await hasLock(member.id).catch(() => false) : false;
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="admin-members">
@@ -281,6 +286,12 @@ async function Members({ q, userId, done }) {
                   <input name="name" defaultValue={member.name || ""} maxLength={60} aria-label="Name" />
                   <button className="btn sm" style={{ flex: "none" }}>Rename</button>
                 </form>
+                {locked && (
+                  <form action={adminRemoveCollectionLock.bind(null, member.id)} style={{ marginTop: 10 }}>
+                    <button className="btn sm ghost">🔓 Turn off collection lock</button>
+                    <div className="hint">For a member who forgot their PIN and can&apos;t get the reset email. They&apos;re emailed that support turned it off.</div>
+                  </form>
+                )}
                 {member.phoneVerifiedAt && (
                   <form action={removeMemberPhone.bind(null, member.id)} style={{ marginTop: 10 }}>
                     <button className="btn sm ghost">Remove phone {member.phone}</button>

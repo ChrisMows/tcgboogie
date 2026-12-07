@@ -11,6 +11,7 @@ import {
 } from "@/lib/pulls";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
 import { listedSealedFor, listedSealedProduct, promosInSealed } from "@/lib/sealed-contents";
+import { collectionLocked, lockedResult } from "@/lib/collection-lock";
 import { requireUser } from "@/lib/session";
 
 const SITE = (process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "");
@@ -92,6 +93,7 @@ export async function shareOpening(id, on) {
 export async function addPullAction(sessionId, productId, { language = "english", quantity = 1, toCollection = false } = {}) {
   const user = await requireUser("/app/pulls");
   if (!user.plan.pulls) return { ok: false, error: OFF };
+  if (toCollection && await collectionLocked(user.id)) return lockedResult(); // nothing half-done: the copies couldn't go in
   if (!await allow("pullAdd", user.id)) return { ok: false, error: SLOW_DOWN };
   const id = String(productId || "").slice(0, 40);
   if (!id) return { ok: false, error: "Pick a card first." };
@@ -127,6 +129,7 @@ async function collect(userId, cardId, qty) {
 /** "Add to collection" on a pulled card. */
 export async function collectPullAction(cardId) {
   const user = await requireUser("/app/pulls");
+  if (await collectionLocked(user.id)) return { ...lockedResult(), added: 0, failed: 0 };
   const card = await getPull(user.id, cardId);
   if (!card) return { ok: false, error: "That card isn't in this opening any more." };
   if (card.inCollection) return { ok: true };
@@ -141,6 +144,7 @@ export async function collectPullAction(cardId) {
  */
 export async function collectPullsAction(cardIds) {
   const user = await requireUser("/app/pulls");
+  if (await collectionLocked(user.id)) return { ...lockedResult(), added: 0, failed: 0 };
   const ids = [...new Set((Array.isArray(cardIds) ? cardIds : []).map(Number).filter(Number.isInteger))].slice(0, 200);
   let added = 0, failed = 0, sessionId = null;
   for (const id of ids) {

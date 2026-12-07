@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
+import { LOCKED_MESSAGE, openUnlock } from "@/lib/collection-lock-text";
 
 /** const [toast, show] = useToast(); show("Added", { href: "/app/collection", label: "View" }) */
 export function useToast() {
   const [msg, setMsg] = useState(null);
   const timer = useRef();
   const show = useCallback((text, action = null, kind = "good") => {
+    // A change turned away by the collection lock: offer the PIN prompt right in the toast.
+    if (text === LOCKED_MESSAGE && !action) action = { label: "🔓 Unlock", onClick: openUnlock };
     setMsg({ text, action, kind });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setMsg(null), 4200);

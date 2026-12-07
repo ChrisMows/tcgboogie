@@ -10,6 +10,7 @@ import { logError } from "@/lib/log";
 import { useQuota } from "@/lib/quota";
 import { slim } from "@/lib/portfolio";
 import { SLOW_DOWN, allow, allowSearch, refundSearch } from "@/lib/rate-limit";
+import { collectionLocked, lockedResult } from "@/lib/collection-lock";
 import { requireUser } from "@/lib/session";
 import * as store from "@/lib/store";
 import { alertsWord, atWatchLimit, currentPrice, isTriggered, parseTcgplayerInput, validateWatch } from "@/lib/watches";
@@ -157,6 +158,7 @@ export async function productDetails(productId, language) {
 /** Add a card or sealed product with full details (condition or grade, quantity, what you paid...). */
 export async function addItem(productId, input) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const { product, busy } = await productToSave(productId);
   if (busy) return { ok: false, errors: { _: BUSY } };
   if (!product) return { ok: false, errors: { _: "That product is no longer available." } };
@@ -184,7 +186,8 @@ export async function addItem(productId, input) {
 
 /** One tap: add a copy as raw Near Mint (or sealed), the most common case. Used by set grids and card pages. */
 export async function quickAdd(productId, list = "owned") {
-  await requireUser(); // before any price lookup, so signed-out callers can't spend credits
+  const user = await requireUser(); // before any price lookup, so signed-out callers can't spend credits
+  if (await collectionLocked(user.id)) return lockedResult();
   const { product, busy } = await productToSave(productId);
   if (busy) return { ok: false, error: BUSY };
   if (!product) return { ok: false, error: "That product is no longer available." };
@@ -195,6 +198,7 @@ export async function quickAdd(productId, list = "owned") {
 /** Set-grid stepper: take one copy of a product back out (the most recently added line first). */
 export async function removeOneCopy(productId) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const lines = (await store.listItems(user.id)).filter((it) => it.productId === String(productId) && it.list === "owned");
   const it = lines.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   if (!it) return { ok: false };
@@ -206,6 +210,7 @@ export async function removeOneCopy(productId) {
 
 export async function editItem(id, input) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const existing = await store.getItem(user.id, id);
   if (!existing) return { ok: false, errors: { _: "That card is no longer in your collection." } };
   const { product, busy } = await productToSave(existing.productId);
@@ -220,6 +225,7 @@ export async function editItem(id, input) {
 
 export async function changeQuantity(id, delta) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const it = await store.getItem(user.id, id);
   if (!it) return { ok: false };
   const q = it.quantity + Number(delta);
@@ -231,6 +237,7 @@ export async function changeQuantity(id, delta) {
 
 export async function removeItem(id) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const it = await store.getItem(user.id, id);
   await store.deleteItem(user.id, id);
   refresh(it?.productId);
@@ -248,6 +255,7 @@ const refreshMany = (lines) => { refresh(); for (const p of new Set(lines.map((i
 /** Delete these lines, one scoped delete per line (user id and line id). */
 export async function removeItems(ids) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const lines = await ownLines(user.id, ids);
   for (const it of lines) await store.deleteItem(user.id, it.id);
   refreshMany(lines);
@@ -257,6 +265,7 @@ export async function removeItems(ids) {
 /** Put owned lines in a binder: an existing one (binderId), a new one (newName), or none (binderId null). */
 export async function setItemsBinder(ids, { binderId = null, newName = "" } = {}) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   let target = null;
   let name = null;
   if (newName) {
@@ -281,6 +290,7 @@ export async function setItemsBinder(ids, { binderId = null, newName = "" } = {}
  */
 export async function setItemsGrading(ids, on) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const want = Boolean(on);
   const lines = (await ownLines(user.id, ids)).filter(canGrade);
   for (const it of lines) if (Boolean(it.forGrading) !== want) await store.updateItem(user.id, it.id, { forGrading: want });
@@ -291,6 +301,7 @@ export async function setItemsGrading(ids, on) {
 /** Got them! Many wishlist lines -> collection (the single-card "Got it", without the pack reveal). */
 export async function moveItemsToCollection(ids) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const lines = (await ownLines(user.id, ids)).filter((it) => it.list === "wishlist");
   const today = new Date().toISOString().slice(0, 10);
   for (const it of lines) await store.updateItem(user.id, it.id, { list: "owned", purchaseDate: today });
@@ -301,6 +312,7 @@ export async function moveItemsToCollection(ids) {
 /** Got it! Wishlist -> collection. */
 export async function moveToCollection(id) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const it = await store.getItem(user.id, id);
   if (!it) return { ok: false };
   await store.updateItem(user.id, id, { list: "owned", purchaseDate: new Date().toISOString().slice(0, 10) });
@@ -312,6 +324,7 @@ export async function moveToCollection(id) {
 /** Remove the wishlist entry for a product (used by the heart toggle on set grids and card pages). */
 export async function removeFromWishlist(productId) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   for (const it of await store.listItems(user.id)) {
     if (it.productId === String(productId) && it.list === "wishlist") await store.deleteItem(user.id, it.id);
   }
@@ -353,6 +366,7 @@ const cleanName = (n) => String(n || "").trim().replace(/\s+/g, " ").slice(0, 40
 
 export async function addBinder(name) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const clean = cleanName(name);
   if (!clean) return { ok: false, error: "Give the binder a name." };
   const b = await store.createBinder(user.id, clean);
@@ -362,6 +376,7 @@ export async function addBinder(name) {
 
 export async function renameBinder(id, name) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   const clean = cleanName(name);
   if (!clean) return { ok: false, error: "Give the binder a name." };
   await store.renameBinder(user.id, id, clean);
@@ -371,6 +386,7 @@ export async function renameBinder(id, name) {
 
 export async function removeBinder(id) {
   const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
   await store.deleteBinder(user.id, id);
   refresh();
   return { ok: true };

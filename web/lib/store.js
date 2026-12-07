@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { defaultFilters } from "@/lib/filters";
 import { PLANS } from "@/lib/plans";
+import { assertUnlocked } from "@/lib/collection-lock";
 
 const { users, accounts, profiles } = schema;
 
@@ -176,6 +177,7 @@ export async function deleteUser(userId) {
     return;
   }
   await db.delete(users).where(eq(users.id, userId)); // profiles, accounts and sessions cascade
+  await db.delete(schema.appSettings).where(eq(schema.appSettings.key, `collection_lock:${userId}`)); // their collection lock PIN
 }
 
 // ---------- filter profiles ----------
@@ -310,6 +312,7 @@ export async function getItem(userId, id) {
 }
 
 export async function createItem(userId, fields) {
+  await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const d = demoCollection();
     const row = { id: d.nextId++ + 5000, userId, createdAt: new Date(), unitValue: null, valueUpdatedAt: null, forGrading: false, ...fields };
@@ -321,6 +324,7 @@ export async function createItem(userId, fields) {
 }
 
 export async function updateItem(userId, id, fields) {
+  await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const it = demoCollection().items.find((x) => x.id === Number(id));
     if (it) Object.assign(it, fields);
@@ -366,6 +370,7 @@ export async function itemHistories(itemIds) {
 }
 
 export async function deleteItem(userId, id) {
+  await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const d = demoCollection();
     d.items = d.items.filter((x) => x.id !== Number(id));
@@ -380,6 +385,7 @@ export async function listBinders(userId) {
 }
 
 export async function createBinder(userId, name) {
+  await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const d = demoCollection();
     const row = { id: d.nextId++ + 5000, userId, name, createdAt: new Date() };
@@ -391,6 +397,7 @@ export async function createBinder(userId, name) {
 }
 
 export async function renameBinder(userId, id, name) {
+  await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const b = demoCollection().binders.find((x) => x.id === Number(id));
     if (b) b.name = name;
@@ -400,6 +407,7 @@ export async function renameBinder(userId, id, name) {
 }
 
 export async function deleteBinder(userId, id) {
+  await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const d = demoCollection();
     d.binders = d.binders.filter((b) => b.id !== Number(id));

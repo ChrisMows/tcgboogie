@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { logAdminAction, requireAdmin, updateMember } from "@/lib/admin";
+import { logAdminAction, logMemberAction, memberDetail, requireAdmin, updateMember } from "@/lib/admin";
 import { approveAsRead, approveRequest, declineRequests, markRequestDone } from "@/lib/card-requests";
 import { hideMemberCard } from "@/lib/member-cards";
 import { setIdeaStatus } from "@/lib/ideas";
@@ -10,6 +10,8 @@ import { currentFeatures, currentLimits, saveFeatures, saveLimits } from "@/lib/
 import { FEATURES, LIMITS } from "@/lib/plans";
 import { moveSubscribersToCurrentPrice, setupStripe } from "@/lib/billing";
 import { log, logError } from "@/lib/log";
+import { removeLockFor } from "@/lib/collection-lock";
+import { sendLockNotice } from "@/lib/collection-lock-mail";
 import { sendEmail } from "@/lib/notify";
 import { sendTestAlert } from "@/lib/price-alerts";
 import { sendRecapPreview } from "@/lib/recap";
@@ -179,6 +181,24 @@ export async function removeMemberPhone(userId) {
   const u = await updateMember(admin, userId, { phone: null, phoneVerifiedAt: null, alertSms: false, smsCodeHash: null, smsCodeExpires: null }, "remove_phone", {});
   if (!u) back(userId, "missing");
   back(userId, "phone");
+}
+
+/**
+ * Support: turn off a member's collection lock (they forgot the PIN and can't get the reset email). Logged to Admin
+ * changes and Logs, and the member is emailed so a change they didn't ask for doesn't go unnoticed.
+ */
+export async function adminRemoveCollectionLock(userId) {
+  const admin = await requireAdmin();
+  const member = await memberDetail(String(userId));
+  if (!member) back(userId, "missing");
+  const removed = await removeLockFor(member.id);
+  let emailed = false;
+  if (removed) {
+    await logMemberAction(admin, member, "collection_lock_off"); // Admin changes + Logs (system_log)
+    emailed = await sendLockNotice(member, "off", "support");
+  }
+  revalidatePath("/app", "layout");
+  back(member.id, !removed ? "nolock" : emailed ? "lockoff" : "lockoff_nomail");
 }
 
 /** Send a sample alert to the signed-in admin on every channel that's set up. */

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { setItemsGrading } from "@/app/app/collection/actions";
 import { GRADING_BINDER } from "@/lib/collection";
+import { openUnlock } from "@/lib/collection-lock-text";
 
 /**
  * A card page's grading icon, beside the wishlist, alerts and signature star: marks the copies you own "Selected for
@@ -20,7 +21,7 @@ export default function GradingButton({ ids, on: saved }) {
     setOn(next); // shown at once, then saved
     start(async () => {
       const r = await setItemsGrading(ids, next);
-      if (r?.ok === false) setOn(!next); else router.refresh();
+      if (r?.ok === false) { setOn(!next); if (r.locked) openUnlock(); } else router.refresh();
     });
   };
   const label = on ? `Selected for grading: in your ${GRADING_BINDER.name} binder. Tap to take it out.` : "Select for grading";

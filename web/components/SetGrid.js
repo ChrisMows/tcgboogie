@@ -44,13 +44,22 @@ export default function SetGrid({ cards, owned: ownedInit, wished: wishedInit, w
   }
   function remove(c, quiet) {
     setOwned((o) => ({ ...o, [c.id]: Math.max(0, (o[c.id] || 1) - 1) }));
-    start(async () => { await removeOneCopy(c.id); if (!quiet) toastShow(`Removed one ${short(c.name)}`); router.refresh(); });
+    start(async () => {
+      const r = await removeOneCopy(c.id);
+      if (r?.locked) { setOwned((o) => ({ ...o, [c.id]: (o[c.id] || 0) + 1 })); return toastShow(r.error, null, "bad"); }
+      if (!quiet) toastShow(`Removed one ${short(c.name)}`);
+      router.refresh();
+    });
   }
   function toggleWish(c) {
     const on = !wished.has(c.id);
     setWished((s) => { const n = new Set(s); on ? n.add(c.id) : n.delete(c.id); return n; });
     start(async () => {
-      if (on) await quickAdd(c.id, "wishlist"); else await removeFromWishlist(c.id);
+      const r = on ? await quickAdd(c.id, "wishlist") : await removeFromWishlist(c.id);
+      if (r?.locked) {
+        setWished((s) => { const n = new Set(s); on ? n.delete(c.id) : n.add(c.id); return n; });
+        return toastShow(r.error, null, "bad");
+      }
       toastShow(on ? `${short(c.name)} is on your wishlist` : "Removed from your wishlist", on ? { href: "/app/collection?tab=wishlist", label: "Wishlist" } : null);
       router.refresh();
     });

@@ -2,8 +2,14 @@
 
 import { useState } from "react";
 import { CONDITIONS, GRADERS, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money } from "@/lib/collection";
+import { LOCKED_MESSAGE, openUnlock } from "@/lib/collection-lock-text";
 
-const Err = ({ msg }) => (msg ? <div className="err">{msg}</div> : null);
+const Err = ({ msg }) => (msg ? (
+  <div className="err">
+    {msg}
+    {msg === LOCKED_MESSAGE && <> <button type="button" className="link-btn" onClick={openUnlock}>🔓 Unlock</button></>}
+  </div>
+) : null);
 const COND_SHORT = { "Near Mint": "NM", "Lightly Played": "LP", "Moderately Played": "MP", "Heavily Played": "HP", Damaged: "DMG" };
 const MAIN_GRADERS = ["PSA", "CGC", "BGS"]; // as chips; the rest under Other
 

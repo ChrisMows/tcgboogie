@@ -7,6 +7,7 @@ import { FIELDS } from "@/lib/import-csv";
 import { searchMemberCards } from "@/lib/member-cards";
 import { findCard, getProduct } from "@/lib/catalog";
 import { marketValue, nmPrice, validateItem } from "@/lib/collection";
+import { collectionLocked, lockedResult } from "@/lib/collection-lock";
 import { log } from "@/lib/log";
 import { SLOW_DOWN, allow } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/session";
@@ -91,6 +92,7 @@ ${rows.map((r, i) => `Row ${i + 1}: ${JSON.stringify(r)}`).join("\n")}` }],
 export async function matchRows(rows) {
   const user = await requireUser();
   if (!user.plan.collectionImport) return { ok: false, error: "CSV import isn't part of your plan.", results: [] };
+  if (await collectionLocked(user.id)) return { ...lockedResult(), results: [] }; // no lookups for an import that can't be saved
   const out = [];
   for (const row of (Array.isArray(rows) ? rows : []).slice(0, 25)) {
     if (!await allow("importMatch", user.id)) return { ok: false, error: "That's the most cards we can look up today. Import these, then come back tomorrow for the rest.", results: out };
@@ -108,6 +110,7 @@ export async function matchRows(rows) {
 export async function importRows(rows) {
   const user = await requireUser();
   if (!user.plan.collectionImport) return { ok: false, error: "CSV import isn't part of your plan." };
+  if (await collectionLocked(user.id)) return lockedResult();
   if (!await allow("importAdd", user.id)) return { ok: false, error: SLOW_DOWN };
   let added = 0;
   const failed = [];

@@ -36,6 +36,11 @@ export const LIMITS = {
   helperVisitor: { max: 8, windowMs: 24 * 60 * 60 * 1000, persist: true }, // site helper questions from visitors (per IP)
   helperFree: { max: 25, windowMs: 24 * 60 * 60 * 1000, persist: true }, // site helper questions, Free members
   helperPremium: { max: 80, windowMs: 24 * 60 * 60 * 1000, persist: true }, // site helper questions, Premium members
+  // Collection lock PIN tries (unlock, change, turn off). A 4-digit PIN has 10,000 choices: 5 per 15 minutes and 20 a
+  // day means guessing it takes months. Counted in the database so a restart doesn't reset them.
+  pinTry: { max: 5, windowMs: 15 * 60 * 1000, persist: true },
+  pinTryDay: { max: 20, windowMs: 24 * 60 * 60 * 1000, persist: true },
+  pinResetEmail: { max: 3, windowMs: 24 * 60 * 60 * 1000, persist: true }, // "Forgot PIN" emails
   appraise: { max: 40, windowMs: 24 * 60 * 60 * 1000, persist: true }, // photo appraiser photos (about a cent each, plus price lookups)
   // Abuse limits: sign-in emails (each one spends email quota and sending reputation), card pages that buy a price
   // lookup, and site-wide caps so many accounts or IP addresses together can't run up the bill (key "site").
@@ -122,4 +127,16 @@ export async function allow(bucket, key) {
   } catch {
     return true;
   }
+}
+
+/**
+ * When `bucket` lets `key` in again (epoch ms), after `allow` said no: when enough of the in-memory uses age out, or
+ * (when only the database count is full, e.g. after a restart) at the end of its current window.
+ */
+export function limitEndsAt(bucket, key) {
+  const { max, windowMs, persist } = LIMITS[bucket];
+  const now = Date.now();
+  const recent = (hits.get(`${bucket}:${key}`) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) return recent[recent.length - max] + windowMs; // the memory count is what's full
+  return persist ? Math.floor(now / windowMs) * windowMs + windowMs : now; // the database count (e.g. after a restart)
 }
