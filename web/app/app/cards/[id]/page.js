@@ -347,7 +347,8 @@ export default async function CardPage({ params, searchParams }) {
               )}
               {ebay && (
                 <a href={ebay.href} target="_blank" rel={`noopener noreferrer${ebay.affiliate ? " sponsored" : ""}`} className="market-logo" title="Live eBay listings and auctions for this card">
-                  <Source name="ebay" className="market-ebay" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/brand/ebay.svg" alt="eBay" width={100} height={40} className="market-ebay" />
                 </a>
               )}
             </div>
