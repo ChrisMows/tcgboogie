@@ -2478,11 +2478,8 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
   .card-hero-side .card-actions { flex: 1 1 auto; }
   .card-hero-side .card-actions .you-own { flex: 1 1 auto; display: flex; flex-direction: column; gap: 12px; }
   .you-own > * { margin-top: 0; }
-  /* The chart column and the collection box share the first row and end level; the picture spans a second row, so a
-     tall picture adds space under the row instead of stretching the chart. */
-  .card-hero { grid-template-rows: auto 1fr; }
-  .card-hero > .card-hero-left { grid-row: 1 / span 2; }
-  .card-hero > .card-hero-info, .card-hero > .card-hero-side { grid-row: 1; }
+  /* All three columns end level: the chart and the collection box grow to the tallest column, the picture's buttons
+     sit at its bottom. The chart's minimum stays small so it rarely sets the height itself. */
   .chart-panel .chart-axes { grid-template-rows: minmax(120px, 1fr) 26px; }
 }
 @media (min-width: 1500px) { .card-hero { grid-template-columns: 290px minmax(0, 1fr) 300px; } }
@@ -2512,10 +2509,12 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .chart-lead { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin: 0 0 14px; }
 .chart-lead > div:first-child { min-width: 0; }
 .chart-lead .hero-price { margin: 0; }
-.chart-detailed .chart-lead > div:first-child { display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: end; }
+/* Card page price: the change over the chosen range sits at the top right, across from the label and price. */
+.chart-detailed .chart-lead > div:first-child { flex: 1 1 auto; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; }
 .chart-detailed .chart-lead > div:first-child > * { grid-column: 1 / -1; }
-.chart-detailed .chart-lead > div:first-child > .chart-value-row { grid-column: 1; }
-.chart-detailed .chart-lead > div:first-child > .chart-value-row + .small { grid-column: 2; padding-bottom: 9px; }
+.chart-detailed .chart-lead > div:first-child > .small.muted:first-child { grid-column: 1; grid-row: 1; }
+.chart-detailed .chart-lead > div:first-child > .chart-value-row { grid-column: 1; grid-row: 2; }
+.chart-detailed .chart-lead > div:first-child > .chart-value-row + .small { grid-column: 2; grid-row: 1 / span 2; align-self: start; justify-self: end; text-align: right; }
 .chart-panel { border-top: 1px solid var(--border); padding: 14px 8px 0 0; margin-top: 4px; }
 .chart-panel .range-btns { margin: 0 0 14px; justify-content: space-between; }
 .chart-panel .range-btns button, .chart-panel .range-btns a { font-size: 14px; padding: 7px 13px; }
