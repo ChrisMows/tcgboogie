@@ -342,7 +342,7 @@ export default async function CardPage({ params, searchParams }) {
               {showTcg && (
                 <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="market-logo" title="This card's listings on TCGplayer">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/brand/tcgplayer.png" alt="TCGplayer" width={121} height={64} />
+                  <img src="/brand/tcgplayer-dark.png" alt="TCGplayer" width={121} height={64} />
                 </a>
               )}
               {ebay && (

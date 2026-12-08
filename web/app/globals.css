@@ -2487,11 +2487,11 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .card-hero-left .price-wrong-btn { width: 100%; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 6px; justify-content: center; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text); border-color: var(--border-strong); border-radius: 10px; }
 .card-hero-left .price-wrong-btn:hover { color: var(--accent); border-color: var(--accent); background: transparent; }
 .card-hero-info h1 { font-size: 40px; line-height: 1.15; }
-/* Live listings under the price chart: each site's logo on a white tile, a link to that site. */
+/* Live listings under the price chart: each site's logo on a dark tile, a link to that site. */
 .hero-under { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
 .hero-under-label { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; color: var(--muted); margin-right: 4px; white-space: nowrap; flex: none; }
-.market-logo { display: inline-flex; align-items: center; justify-content: center; flex: 0 1 112px; min-width: 0; height: 42px; padding: 2px 8px; border-radius: 10px; background: #fff; border: 2px solid transparent; transition: border-color .15s, transform .15s; }
-.market-logo:hover { border-color: var(--accent); transform: translateY(-1px); }
+.market-logo { display: inline-flex; align-items: center; justify-content: center; flex: 0 1 112px; min-width: 0; height: 42px; padding: 2px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-strong); transition: border-color .15s, transform .15s, background .15s; }
+.market-logo:hover { border-color: var(--accent); background: rgba(211, 255, 102, 0.06); transform: translateY(-1px); }
 .market-logo img { height: auto; max-height: 36px; max-width: 100%; display: block; }
 .market-logo img.market-ebay { max-height: 30px; }
 @media (max-width: 600px) { .hero-under { flex-wrap: wrap; } .hero-under-label { flex-basis: 100%; } .market-logo { flex: 1 1 0; } }
