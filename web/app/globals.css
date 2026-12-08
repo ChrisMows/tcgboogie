@@ -2509,12 +2509,15 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .chart-lead { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin: 0 0 14px; }
 .chart-lead > div:first-child { min-width: 0; }
 .chart-lead .hero-price { margin: 0; }
-/* Card page price: the change over the chosen range sits at the top right, across from the label and price. */
-.chart-detailed .chart-lead > div:first-child { flex: 1 1 auto; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; }
-.chart-detailed .chart-lead > div:first-child > * { grid-column: 1 / -1; }
-.chart-detailed .chart-lead > div:first-child > .small.muted:first-child { grid-column: 1; grid-row: 1; }
-.chart-detailed .chart-lead > div:first-child > .chart-value-row { grid-column: 1; grid-row: 2; }
-.chart-detailed .chart-lead > div:first-child > .chart-value-row + .small { grid-column: 2; grid-row: 1 / span 2; align-self: start; justify-self: end; text-align: right; }
+/* Card page price: the price and the change over the chosen range side by side, split by a thin line. */
+.price-split { flex: 1 1 auto; display: flex; align-items: stretch; min-width: 0; }
+.price-split-part { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.price-split-label { color: var(--muted); font-size: 14px; }
+.price-split-sep { flex: none; width: 1px; margin: 2px 12px; background: var(--border-strong); }
+.price-split-change { display: inline-flex; align-items: center; gap: 8px; font: 600 32px var(--font-head), sans-serif; letter-spacing: -0.02em; line-height: 1.25; white-space: nowrap; }
+.price-split-pct { font: 700 13px var(--font-body), sans-serif; letter-spacing: 0; padding: 3px 7px; border-radius: 7px; border: 1px solid currentColor; background: rgba(211, 255, 102, 0.12); }
+.price-split-change.down .price-split-pct { background: rgba(248, 81, 73, 0.12); }
+@media (max-width: 600px) { .price-split-change { font-size: 24px; gap: 6px; } .price-split-label { font-size: 13px; } }
 .chart-panel { border-top: 1px solid var(--border); padding: 14px 8px 0 0; margin-top: 4px; }
 .chart-panel .range-btns { margin: 0 0 14px; justify-content: space-between; }
 .chart-panel .range-btns button, .chart-panel .range-btns a { font-size: 14px; padding: 7px 13px; }

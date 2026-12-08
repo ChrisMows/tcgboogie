@@ -92,6 +92,27 @@ export default function ValueChart({ points, historyDays, height = 180, label = 
           )}
         </div>
   );
+  // Card page: the price and the change over the chosen range side by side, split by a thin line.
+  const rangeName = range === 1 ? "1-day" : range === 365 ? "1-year" : range ? `${range}-day` : "All-time";
+  const hasChange = delta !== null && shown.length > 1;
+  const detailedSummary = (
+        <div className="price-split">
+          <div className="price-split-part">
+            <div className="price-split-label">{at ? new Date(`${at.day}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : label}</div>
+            <div className="chart-value">{show(at ? at.value : current ?? last)}</div>
+          </div>
+          {hasChange && <span className="price-split-sep" aria-hidden="true" />}
+          {hasChange && (
+            <div className="price-split-part">
+              <div className="price-split-label">{rangeName} change</div>
+              <div className={`price-split-change ${up ? "up" : "down"}`}>
+                <span>{up ? "+" : "−"}{money(Math.abs(moved), Math.abs(moved) >= 1000 ? 0 : 2)}</span>
+                <span className="price-split-pct">{pct(delta)}</span>
+              </div>
+            </div>
+          )}
+        </div>
+  );
   const rangeButtons = (
         <div className="range-btns" role="group" aria-label="Chart range">
           {ranges.map(([label, days]) => {
@@ -132,7 +153,7 @@ export default function ValueChart({ points, historyDays, height = 180, label = 
     return (
       <div className="chart-box chart-detailed">
         <div className="chart-lead">
-          {summary}
+          {detailedSummary}
           {action}
         </div>
         <div className="chart-panel">
