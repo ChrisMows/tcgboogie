@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { lockNowAction } from "@/app/app/collection/lock-actions";
 import CollectionLockSetup from "@/components/CollectionLockSetup";
+import { setAddCards, useAddCardsOpen } from "@/components/AddCardsPanel";
 import { openUnlock } from "@/lib/collection-lock-text";
 import CollectionAlerts from "@/components/CollectionAlerts";
 import HideValues from "@/components/HideValues";
@@ -23,8 +24,11 @@ const sinceLabel = (day) => {
  * Collection page top: the total, front and center, then a row of round actions in alphabetical order. Alerts and the
  * value chart open in a panel right under the row (one at a time); the chart is open to start with.
  */
-export default function CollectionHero({ summary, day, week, sinceVisit, changes, adding, exportAllowed, tradeAllowed = true, chart, historyDays, plan, prefs, hasCards, lock }) {
-  const [open, setOpen] = useState(hasCards && !adding ? "chart" : null); // "alerts" | "chart" | "lock"; the chart starts open (not when adding)
+export default function CollectionHero({ summary, day, week, sinceVisit, changes, adding: startAdding, exportAllowed, tradeAllowed = true, chart, historyDays, plan, prefs, hasCards, lock }) {
+  const adding = useAddCardsOpen(startAdding); // the Add cards panel, opened here in the browser (components/AddCardsPanel.js)
+  const [open, setOpen] = useState(hasCards && !startAdding ? "chart" : null); // "alerts" | "chart" | "lock"; the chart starts open (not when adding)
+  // Add cards: the panel shows at once (the chart folds away so the search box sits right under the buttons).
+  const addClick = () => { if (!adding) setOpen((o) => (o === "chart" ? null : o)); setAddCards(!adding); };
   const toggle = (k) => setOpen((o) => (o === k ? null : k));
   const router = useRouter();
   const [locking, startLock] = useTransition();
@@ -49,7 +53,7 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
 
   // Alphabetical (Add cards stays first while it reads "Done").
   const actions = [
-    { key: "add", label: adding ? "Done" : "Add cards", icon: adding ? "✓" : "+", href: adding ? "/app/collection" : "/app/collection?add=1", primary: true },
+    { key: "add", label: adding ? "Done" : "Add cards", icon: adding ? "✓" : "+", onClick: addClick, primary: true },
     { key: "alerts", label: "Alerts", icon: "🔔", panel: true },
     { key: "chart", label: "Chart", icon: "📊", panel: true },
     exportAllowed
@@ -106,6 +110,7 @@ export default function CollectionHero({ summary, day, week, sinceVisit, changes
         {actions.map((a) => {
           const inner = (<><span className="coll-action-icon" aria-hidden="true">{a.icon}</span><span className="coll-action-label">{a.label}</span></>);
           const cls = `coll-action ${a.primary ? "primary" : ""} ${open === a.key ? "on" : ""}`;
+          if (a.onClick) return <button key={a.key} type="button" className={cls} aria-expanded={adding} onClick={a.onClick}>{inner}</button>;
           if (a.panel) return <button key={a.key} type="button" className={cls} aria-expanded={open === a.key} onClick={() => toggle(a.key)}>{inner}</button>;
           if (a.download) return <a key={a.key} className={cls} href={a.href} download>{inner}</a>;
           return <Link key={a.key} className={cls} href={a.href}>{inner}</Link>;
