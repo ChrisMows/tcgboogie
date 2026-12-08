@@ -332,26 +332,30 @@ export default async function CardPage({ params, searchParams }) {
           ) : (
             <div className="hero-chart">
               <ValueChart points={(p.history || []).map((h) => ({ day: h.date, value: h.price }))} historyDays={null} current={now}
-                label={isSealed ? "Market price" : "Raw · Near Mint"} height={230} shared detailed />
+                label={isSealed ? "Market price" : "Raw · Near Mint"} height={190} shared detailed />
             </div>
           )}
           {/* TCGplayer's own page for this card or product (kept apart from the eBay buttons lower down). */}
           {(showTcg || ebay) && (
-            <div className="hero-under">
-              <span className="hero-under-label"><span className="live-dot" aria-hidden="true" />Live listings</span>
-              {showTcg && (
-                <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="market-logo" title="This card's listings on TCGplayer">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/brand/tcgplayer-dark.png" alt="TCGplayer" width={121} height={64} />
-                </a>
-              )}
-              {ebay && (
-                <a href={ebay.href} target="_blank" rel={`noopener noreferrer${ebay.affiliate ? " sponsored" : ""}`} className="market-logo" title="Live eBay listings and auctions for this card">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/brand/ebay.svg" alt="eBay" width={100} height={40} className="market-ebay" />
-                </a>
-              )}
-            </div>
+            <section className="live-panel" aria-label="Live listings">
+              <h2 className="live-panel-head"><span className="live-dot" aria-hidden="true" />Live listings</h2>
+              <div className="live-panel-links">
+                {showTcg && (
+                  <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="market-logo" title="This card's listings on TCGplayer (opens a new tab)">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/tcgplayer-dark.png" alt="TCGplayer" width={121} height={64} />
+                    <svg className="market-ext" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+                  </a>
+                )}
+                {ebay && (
+                  <a href={ebay.href} target="_blank" rel={`noopener noreferrer${ebay.affiliate ? " sponsored" : ""}`} className="market-logo" title="Live eBay listings and auctions for this card (opens a new tab)">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/brand/ebay.svg" alt="eBay" width={100} height={40} className="market-ebay" />
+                    <svg className="market-ext" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+                  </a>
+                )}
+              </div>
+            </section>
           )}
         </div>
         <div className="card-hero-side">
