@@ -343,7 +343,23 @@ export default async function CardPage({ params, searchParams }) {
           ) : (
             <div className="hero-chart">
               <ValueChart points={(p.history || []).map((h) => ({ day: h.date, value: h.price }))} historyDays={null} current={now}
-                label={isSealed ? "Market price" : "Raw · Near Mint"} height={270} shared detailed />
+                label={isSealed ? "Market price" : "Raw · Near Mint"} height={230} shared detailed />
+            </div>
+          )}
+          {/* TCGplayer's own page for this card or product (kept apart from the eBay buttons lower down). */}
+          {((p.tcgplayerUrl && !p.topps && !p.memberAdded) || (gradeIdea && gradeIdea.verdict !== "skip")) && (
+            <div className="tcg-link-row">
+              {gradeIdea && gradeIdea.verdict !== "skip" && (
+                <Link href="/app/collection/grading" className="grade-idea"
+                  title={`A ${gradeIdea.topName} sells for about ${money(gradeIdea.top, 0)}: roughly ${money(gradeIdea.profit10, 0)} profit on your raw copy after eBay's fee and ${money(gradeIdea.cost, 0)} grading and shipping.`}>
+                  💎 <b>Worth grading?</b> About {money(gradeIdea.profit10, 0)} profit as a {gradeIdea.topShort}.
+                  {gradeIdea.verdict === "safe" ? " A grade lower still pays." : " Only pays at that grade."} →
+                </Link>
+              )}
+              {p.tcgplayerUrl && !p.topps && !p.memberAdded && <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="btn tcg-link">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12z" /><path d="M6 6 5 3H2" /><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /></svg>
+                TCGplayer listings ↗
+              </a>}
             </div>
           )}
         </div>
@@ -352,12 +368,6 @@ export default async function CardPage({ params, searchParams }) {
           {quick && <DealQuickCheck deal={deal} listingHref={quick.listing.href} soldHref={quick.sold.href} affiliate={quick.listing.affiliate || quick.sold.affiliate} />}
           <CardActions product={p} mine={mine} binders={binders} watch={watch ? { id: watch.id, mode: watch.mode, target: targetPrice(watch), status: watch.status } : null}
             plan={user.plan} price={now} dealFilter={dealFilter} filterHref={filterHref} />
-          {gradeIdea && gradeIdea.verdict !== "skip" && (
-            <Link href="/app/collection/grading" className="grade-idea">
-              💎 Worth grading? A {gradeIdea.topName} sells for about {money(gradeIdea.top, 0)}: roughly {money(gradeIdea.profit10, 0)} profit on your raw copy after eBay&apos;s fee and {money(gradeIdea.cost, 0)} grading and shipping.
-              {gradeIdea.verdict === "safe" ? " Even a grade lower would cover it." : ` Only pays if it gets a ${gradeIdea.topShort}.`} →
-            </Link>
-          )}
         </div>
       </div>
 
@@ -447,7 +457,7 @@ export default async function CardPage({ params, searchParams }) {
               Added by a member from <a href={p.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">this page ↗</a>. Graded values appear once sales are reported.{commission}
             </p>
           ) : <p className="hint">
-            Raw prices are TCGplayer&apos;s sales from the last 30 days, plus eBay sales we verify ourselves in the same condition. Graded values come from the last 90 days of sales (eBay and Fanatics Collect, plus eBay sales we verify ourselves), newer sales counting more: the middle sale with 8 or more, the average with fewer, leaving out sales far from the rest. CGC and BGS 10s are valued per slab label, from that label&apos;s own sales.{" "}
+            {p.source === "tcgcsv" ? "Near Mint prices are TCGplayer’s market prices, updated once a day; other raw conditions marked “est.” are estimated from Near Mint." : "Raw prices are TCGplayer’s sales from the last 30 days, plus eBay sales we verify ourselves in the same condition."} Graded values come from the last 90 days of sales (eBay and Fanatics Collect, plus eBay sales we verify ourselves), newer sales counting more: the middle sale with 8 or more, the average with fewer, leaving out sales far from the rest. CGC and BGS 10s are valued per slab label, from that label&apos;s own sales.{" "}
             <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored">View on TCGplayer ↗</a>{commission}
           </p>}
         </div>

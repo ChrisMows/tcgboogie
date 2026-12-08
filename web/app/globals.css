@@ -1177,7 +1177,7 @@ a.cond-link:hover { border-color: var(--accent); }
 .recent-sales > a { margin-top: 4px; }
 
 /* Grading check */
-.grade-idea { display: block; margin: 10px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(211, 255, 102, 0.35); background: rgba(211, 255, 102, 0.05); color: var(--text); text-decoration: none; font-size: 14px; }
+.grade-idea { display: block; margin: 10px 0; padding: 9px 12px; border-radius: 10px; border: 1px solid rgba(211, 255, 102, 0.35); background: rgba(211, 255, 102, 0.05); color: var(--text); text-decoration: none; font-size: 13.5px; line-height: 1.4; }
 .grade-idea:hover { border-color: var(--accent); }
 
 /* Photo appraiser */
@@ -2490,6 +2490,12 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .card-hero-left .price-wrong-btn { width: 100%; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 6px; justify-content: center; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text); border-color: var(--border-strong); border-radius: 10px; }
 .card-hero-left .price-wrong-btn:hover { color: var(--accent); border-color: var(--accent); background: transparent; }
 .card-hero-info h1 { font-size: 40px; line-height: 1.15; }
+/* TCGplayer listings button under the price chart, matching the picture's buttons. */
+.tcg-link-row { display: flex; justify-content: flex-end; align-items: stretch; gap: 10px; margin-top: 12px; }
+.tcg-link-row .grade-idea { flex: 1 1 0; min-width: 0; margin: 0; align-self: center; }
+.tcg-link { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text); border-color: var(--border-strong); border-radius: 10px; text-decoration: none; }
+.tcg-link:hover { color: var(--accent); border-color: var(--accent); background: transparent; }
+@media (max-width: 600px) { .tcg-link-row { justify-content: stretch; flex-wrap: wrap; } .tcg-link-row .grade-idea { flex-basis: 100%; } .tcg-link { flex: 1 1 auto; justify-content: center; } }
 @media (max-width: 600px) { .card-hero-info h1 { font-size: 26px; } }
 .card-title-no { color: var(--muted); font-weight: 400; font-size: 0.75em; letter-spacing: -0.01em; }
 .card-sub { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 17px; font-weight: 500; margin-top: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
