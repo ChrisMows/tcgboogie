@@ -211,6 +211,9 @@ export default async function CardPage({ params, searchParams }) {
       .filter(Boolean).sort((a, b) => b.profit10 - a.profit10);
     return options[0] || null;
   })();
+  // Under the price chart: the grading tip and TCGplayer's page (kept apart from the eBay buttons lower down).
+  const showGrade = Boolean(gradeIdea && gradeIdea.verdict !== "skip");
+  const showTcg = Boolean(p.tcgplayerUrl && !p.topps && !p.memberAdded);
   // Sell on eBay (Premium, English cards you own): with the other eBay buttons on the prices panel, for your first copy.
   const sellItem = user.plan.sellOnEbay && p.type === "card" && language !== "japanese" && !p.tcg ? mine.find((it) => it.list === "owned" && it.kind !== "sealed") : null;
 
@@ -347,19 +350,21 @@ export default async function CardPage({ params, searchParams }) {
             </div>
           )}
           {/* TCGplayer's own page for this card or product (kept apart from the eBay buttons lower down). */}
-          {((p.tcgplayerUrl && !p.topps && !p.memberAdded) || (gradeIdea && gradeIdea.verdict !== "skip")) && (
-            <div className="tcg-link-row">
-              {gradeIdea && gradeIdea.verdict !== "skip" && (
-                <Link href="/app/collection/grading" className="grade-idea"
-                  title={`A ${gradeIdea.topName} sells for about ${money(gradeIdea.top, 0)}: roughly ${money(gradeIdea.profit10, 0)} profit on your raw copy after eBay's fee and ${money(gradeIdea.cost, 0)} grading and shipping.`}>
-                  💎 <b>Worth grading?</b> About {money(gradeIdea.profit10, 0)} profit as a {gradeIdea.topShort}.
-                  {gradeIdea.verdict === "safe" ? " A grade lower still pays." : " Only pays at that grade."} →
+          {(showTcg || showGrade) && (
+            <div className="hero-under">
+              {showGrade && (
+                <Link href="/app/collection/grading" className="hero-under-link"
+                  title={`A ${gradeIdea.topName} sells for about ${money(gradeIdea.top, 0)}: roughly ${money(gradeIdea.profit10, 0)} profit on your raw copy after eBay's fee and ${money(gradeIdea.cost, 0)} grading and shipping. ${gradeIdea.verdict === "safe" ? "Even a grade lower would cover it." : `Only pays if it gets a ${gradeIdea.topShort}.`}`}>
+                  <span className="hero-under-title"><span aria-hidden="true">💎</span> Worth grading? <span className="hero-under-arrow">→</span></span>
+                  <span className="hero-under-sub">Est. {money(gradeIdea.profit10, 0)} profit at {gradeIdea.topName}</span>
                 </Link>
               )}
-              {p.tcgplayerUrl && !p.topps && !p.memberAdded && <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="btn tcg-link">
-                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 6h15l-1.5 9h-12z" /><path d="M6 6 5 3H2" /><circle cx="9" cy="20" r="1.5" /><circle cx="18" cy="20" r="1.5" /></svg>
-                TCGplayer listings ↗
-              </a>}
+              {showGrade && showTcg && <span className="hero-under-sep" aria-hidden="true" />}
+              {showTcg && (
+                <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="hero-under-link">
+                  <span className="hero-under-title"><Source name="tcgplayer" className="src-sm" /> listings <span className="hero-under-arrow">→</span></span>
+                </a>
+              )}
             </div>
           )}
         </div>
