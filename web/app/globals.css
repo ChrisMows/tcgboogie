@@ -3465,3 +3465,10 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 /* Pulls → Select cards: the Add selected bar stays in view while ticking cards further down */
 .pull-collect-bar.picking { position: sticky; top: 98px; z-index: 15; box-shadow: 0 8px 24px #0008; }
 @media (max-width: 600px) { .pull-collect-bar.picking { top: 83px; } }
+/* Card page with slabs to swipe: every slide (slab or raw card) is sized by height so the picture plus its arrows take
+   the same room as a bare raw card (column width x 88/63); a slab is taller for its width, so it shows a little narrower. */
+.card-hero-art:has(.cs-foot) { container-type: inline-size; }
+.card-hero-art .cs-slide { height: calc(100cqw * 88 / 63 - 50px); padding: 2px 0 6px; }
+.card-hero-art .cs-slide .slab, .card-hero-art .cs-slide .thumb { width: auto !important; height: 100% !important; max-width: 100%; }
+.card-hero-art .cs-slide > * { height: 100%; width: fit-content !important; max-width: 100%; display: flex; align-items: center; justify-content: center; }
+.card-hero-art .cs-foot { margin-top: 4px; }
