@@ -39,7 +39,8 @@ const g = globalThis;
  *        stop (search words to ignore), label (log name),
  *        sealedOnly (keep sealed products only), language ("japanese"; default "english"), listed (false: no set pages
  *        or Sets menu entries), perRun (import that many sets a cron run instead of every set at once),
- *        demoGroups (the demo reads only the newest that many sets) }
+ *        demoGroups (the demo reads only the newest that many sets), codes(set) -> set codes its cards print where
+ *        TCGCSV's abbreviation differs (searched too) }
  */
 export function makeTcgcsvGame(cfg) {
   const BASE = `https://tcgcsv.com/tcgplayer/${cfg.category}`;
@@ -372,6 +373,13 @@ export function makeTcgcsvGame(cfg) {
   // A set whose name could also be a Pokémon search ("Prerelease Promos", "2025 Gift Box") doesn't make a search this game's.
   const SHARED_SET_NAME = /promo|gift box|convention|championship|exclusive/i;
   const unzero = (w) => (/^\d+$/.test(w) ? w.replace(/^0+(?=\d)/, "") : w);
+  // A set's codes: TCGCSV's, plus any its cards print instead (cfg.codes: Star Wars' 2025 Gift Box is GFT, printed G25).
+  const codesOf = (s) => [s.code, ...(cfg.codes?.(s) || [])].map((c) => words(c || "")).filter(Boolean);
+  // The language mark printed after a set code ("G25-EN", "SOR • EN") isn't part of the search: "darth sidious g25-en".
+  const LANG = "en|fr|de|it|es|pt|jp|ja|zh|ko";
+  const clean = (q) => String(q || "")
+    .replace(new RegExp(`\\b([a-z0-9]{2,7})\\s*[-•·]\\s*(${LANG})\\b`, "gi"), "$1")
+    .replace(new RegExp(`\\b([a-z]+\\d+[a-z0-9]*)\\s+(${LANG})\\b`, "gi"), "$1");
 
   /**
    * Does a search ask for this game's cards? It names the game or a special version (cfg.asks), one of the game's sets
@@ -380,14 +388,13 @@ export function makeTcgcsvGame(cfg) {
    */
   async function asks(q) {
     if (cfg.asks.test(String(q || ""))) return true;
-    const t = ` ${words(q)} `;
+    const t = ` ${words(clean(q))} `;
     if (t.trim().length < 3) return false;
     const cat = await load().catch(() => null);
     return Boolean(cat?.sets.some((s) => {
       const name = words(s.name.slice(cfg.setPrefix.length));
       if (name.length >= 5 && !SHARED_SET_NAME.test(s.name) && t.includes(` ${name} `)) return true;
-      const code = words(s.code || "");
-      return /^[a-z][a-z0-9]{2,}$/.test(code) && t.includes(` ${code} `) && new RegExp(` ${code} \\d`).test(t);
+      return codesOf(s).some((code) => /^[a-z][a-z0-9]{2,}$/.test(code) && t.includes(` ${code} `) && new RegExp(` ${code} \\d`).test(t));
     }));
   }
 
@@ -397,10 +404,10 @@ export function makeTcgcsvGame(cfg) {
    * then exact name starts, then priciest.
    */
   async function search(q, limit = 8) {
-    const ws = words(q).split(" ").filter((w) => w && !STOP.has(w)).map(unzero);
+    const ws = words(clean(q)).split(" ").filter((w) => w && !STOP.has(w)).map(unzero);
     if (!ws.length) return [];
     const cat = await load();
-    const codeOf = new Map(cat.sets.map((s) => [s.groupId, `${words(s.name)} ${words(s.code || "")}`]));
+    const codeOf = new Map(cat.sets.map((s) => [s.groupId, `${words(s.name)} ${codesOf(s).join(" ")}`]));
     const nums = ws.filter((w) => /^\d+$/.test(w));
     const numberOf = (r) => words(r.number || "").split(" ").map(unzero);
     let hits = [];

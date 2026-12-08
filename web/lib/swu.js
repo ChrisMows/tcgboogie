@@ -15,6 +15,8 @@ export const swu = makeTcgcsvGame({
   // "star wars vader", "swu boba", "hyperspace luke"
   asks: /\b(star\s*wars|swu|hyperspace|showcase|prestige|spark of rebellion|jump to lightspeed|twilight of the republic|shadows of the galaxy|legends of the force|secrets of power|a lawless time|ashes of the empire|homeworlds)\b/i,
   stop: ["star", "wars", "swu", "unlimited"],
+  // The code a set's cards print where TCGCSV's differs: the 2025 Gift Box is "GFT" there, "G25-EN" on the cards.
+  codes: (s) => { const m = /\b\d{2}(\d{2}) Gift Box$/i.exec(s.name); return m ? [`G${m[1]}`] : []; },
 });
 
 export const isSwuId = swu.isId;
