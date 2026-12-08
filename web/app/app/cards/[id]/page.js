@@ -6,7 +6,6 @@ import MissingPicture from "@/components/MissingPicture";
 import GradingButton from "@/components/GradingButton";
 import SignatureButton from "@/components/SignatureButton";
 import { setLabel } from "@/lib/sets";
-import { GRADE_TARGETS, gradingCandidates, gradingMath } from "@/lib/grading";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import CardActions, { CardAlertIcons } from "@/components/CardActions";
@@ -203,21 +202,12 @@ export default async function CardPage({ params, searchParams }) {
   // Selected for grading (the icon beside the star): every copy you own that can be graded.
   const gradable = ownedCopies.filter(canGrade);
   const sigCopy = ownedCopies.find((it) => signatureIds.includes(it.id)) || ownedCopies[0] || null;
-  const gradeIdea = (() => {
-    // The grader that pays best at its cheapest tier.
-    const [c] = gradingCandidates(mine.filter((it) => it.list === "owned"), { [p.id]: p });
-    if (!c) return null;
-    const options = Object.keys(GRADE_TARGETS).map((id) => gradingMath(c, id, 0))
-      .filter(Boolean).sort((a, b) => b.profit10 - a.profit10);
-    return options[0] || null;
-  })();
-  // Under the price chart: the grading tip and TCGplayer's page (kept apart from the eBay buttons lower down).
-  const showGrade = Boolean(gradeIdea && gradeIdea.verdict !== "skip");
+  // Live listings, under the price chart: TCGplayer's page and eBay's live listings, each its site's logo.
   const showTcg = Boolean(p.tcgplayerUrl && !p.topps && !p.memberAdded);
   // Sell on eBay (Premium, English cards you own): with the other eBay buttons on the prices panel, for your first copy.
   const sellItem = user.plan.sellOnEbay && p.type === "card" && language !== "japanese" && !p.tcg ? mine.find((it) => it.list === "owned" && it.kind !== "sealed") : null;
 
-  // Live listings and sold listings on eBay, under the sales.
+  // Sell on eBay and eBay's sold listings, under the sales (live listings sit under the price chart).
   const ebayLinks = (
     <div className="ebay-links">
       {sellItem && (
@@ -225,10 +215,6 @@ export default async function CardPage({ params, searchParams }) {
           <Source name="ebay" className="src-sm" /> Sell on eBay
         </Link>
       )}
-      {ebay && <a href={ebay.href} target="_blank" rel={`noopener noreferrer${ebay.affiliate ? " sponsored" : ""}`} className="btn ebay-btn live"
-        title="Live eBay listings and auctions for this card">
-        <Source name="ebay" className="src-sm" /> <span className="live-dot" aria-hidden="true" />Live listings ↗
-      </a>}
       {ebaySold && <a href={ebaySold.href} target="_blank" rel={`noopener noreferrer${ebaySold.affiliate ? " sponsored" : ""}`} className="btn ebay-btn sold"
         title={slabLabel ? `eBay sold listings for this card in ${slabLabel}, most recent first` : "eBay sold and completed listings for this card, most recent first"}>
         <Source name="ebay" className="src-sm" /> {slabLabel ? `Recent ${slabLabel} sales` : "Recent sales"} ↗
@@ -350,19 +336,18 @@ export default async function CardPage({ params, searchParams }) {
             </div>
           )}
           {/* TCGplayer's own page for this card or product (kept apart from the eBay buttons lower down). */}
-          {(showTcg || showGrade) && (
+          {(showTcg || ebay) && (
             <div className="hero-under">
-              {showGrade && (
-                <Link href="/app/collection/grading" className="hero-under-link"
-                  title={`A ${gradeIdea.topName} sells for about ${money(gradeIdea.top, 0)}: roughly ${money(gradeIdea.profit10, 0)} profit on your raw copy after eBay's fee and ${money(gradeIdea.cost, 0)} grading and shipping. ${gradeIdea.verdict === "safe" ? "Even a grade lower would cover it." : `Only pays if it gets a ${gradeIdea.topShort}.`}`}>
-                  <span className="hero-under-title"><span aria-hidden="true">💎</span> Worth grading? <span className="hero-under-arrow">→</span></span>
-                  <span className="hero-under-sub">Est. {money(gradeIdea.profit10, 0)} profit at {gradeIdea.topName}</span>
-                </Link>
-              )}
-              {showGrade && showTcg && <span className="hero-under-sep" aria-hidden="true" />}
+              <span className="hero-under-label"><span className="live-dot" aria-hidden="true" />Live listings</span>
               {showTcg && (
-                <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="hero-under-link">
-                  <span className="hero-under-title"><Source name="tcgplayer" className="src-sm" /> listings <span className="hero-under-arrow">→</span></span>
+                <a href={p.tcgplayerUrl} target="_blank" rel="noopener noreferrer sponsored" className="market-logo" title="This card's listings on TCGplayer">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/brand/tcgplayer.png" alt="TCGplayer" width={121} height={64} />
+                </a>
+              )}
+              {ebay && (
+                <a href={ebay.href} target="_blank" rel={`noopener noreferrer${ebay.affiliate ? " sponsored" : ""}`} className="market-logo" title="Live eBay listings and auctions for this card">
+                  <Source name="ebay" className="market-ebay" />
                 </a>
               )}
             </div>

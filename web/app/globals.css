@@ -1049,7 +1049,6 @@ a.cond-link:hover { border-color: var(--accent); }
 .card-add-btn { flex: none; margin-top: 4px; }
 .ebay-btn { display: inline-flex; align-items: center; gap: 8px; }
 .src.src-sm { min-width: 0; padding: 2px 6px; font-size: 13px; border-radius: 5px; }
-.ebay-btn.live { border-color: rgba(63, 185, 80, 0.45); }
 .ebay-btn.sold { border-color: rgba(0, 100, 210, 0.5); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px rgba(63, 185, 80, 0.2); animation: live-pulse 1.8s ease-in-out infinite; }
 @keyframes live-pulse { 50% { box-shadow: 0 0 0 6px rgba(63, 185, 80, 0); } }
@@ -2488,18 +2487,14 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .card-hero-left .price-wrong-btn { width: 100%; flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 10px 6px; justify-content: center; font-size: 12.5px; font-weight: 600; white-space: nowrap; color: var(--text); border-color: var(--border-strong); border-radius: 10px; }
 .card-hero-left .price-wrong-btn:hover { color: var(--accent); border-color: var(--accent); background: transparent; }
 .card-hero-info h1 { font-size: 40px; line-height: 1.15; }
-/* Under the price chart: the grading tip and the TCGplayer link, plain text links split by a thin line. */
-.hero-under { display: flex; align-items: center; gap: 18px; margin-top: 16px; }
-.hero-under-link { display: flex; flex-direction: column; gap: 3px; color: var(--text); text-decoration: none; min-width: 0; }
-.hero-under-title { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 15px; white-space: nowrap; }
-.hero-under-sub { color: var(--muted); font-size: 13px; line-height: 1.35; }
-.hero-under-arrow { transition: transform .15s; }
-.hero-under-link:hover .hero-under-title { color: var(--accent); }
-.hero-under-link:hover .hero-under-arrow { transform: translateX(3px); }
-.hero-under-link:first-child { flex: 0 1 auto; }
-.hero-under-link:last-child { flex: none; }
-.hero-under-sep { align-self: stretch; flex: none; width: 1px; min-height: 34px; background: var(--border-strong); }
-@media (max-width: 600px) { .hero-under { gap: 14px; } .hero-under-title { font-size: 14px; } .hero-under-link:first-child .hero-under-title { white-space: normal; } }
+/* Live listings under the price chart: each site's logo on a white tile, a link to that site. */
+.hero-under { display: flex; align-items: center; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.hero-under-label { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: 14px; color: var(--muted); margin-right: 4px; }
+.market-logo { display: inline-flex; align-items: center; justify-content: center; height: 46px; width: 112px; padding: 2px 8px; border-radius: 10px; background: #fff; border: 2px solid transparent; transition: border-color .15s, transform .15s; }
+.market-logo:hover { border-color: var(--accent); transform: translateY(-1px); }
+.market-logo img { height: 40px; width: auto; display: block; }
+.market-ebay.src { background: none; padding: 0; min-width: 0; font-size: 24px; letter-spacing: -0.06em; }
+@media (max-width: 600px) { .hero-under { gap: 10px; } .hero-under-label { flex-basis: 100%; } .market-logo { flex: 1 1 0; width: auto; } }
 @media (max-width: 600px) { .card-hero-info h1 { font-size: 26px; } }
 .card-title-no { color: var(--muted); font-weight: 400; font-size: 0.75em; letter-spacing: -0.01em; }
 .card-sub { display: flex; flex-wrap: wrap; gap: 4px 0; font-size: 17px; font-weight: 500; margin-top: 8px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
