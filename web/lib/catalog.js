@@ -9,8 +9,12 @@ import { isTcgId, prefetchTcg, tcgProduct } from "@/lib/tcg-games";
 import { FAMILIES } from "@/lib/pokemon-families";
 import { nameWords, setsInSearch, wordMatches, withWords } from "@/lib/search-words";
 import { gradeKey, mixedKey, splitTen } from "@/lib/collection";
+import { catalogOn, fuzzyRows, numHead as catalogNumHead, peekPokemonRow, printingsInOrder, pokemonHistory, pokemonRow, pokemonSetRows, pokemonSets, prefetchPokemon, searchRows, searchWords } from "@/lib/pokemon-catalog";
 
-// TCGplayer card and sealed product prices (plus eBay graded sales), via the PokemonPriceTracker API.
+// TCGplayer card and sealed product prices (plus eBay graded sales). Once Admin → Status switches "Pokémon prices from"
+// to TCGCSV, cards, sealed, search and sets come from our own copy of TCGplayer's data (lib/pokemon-catalog.js, no
+// credits) and the PokemonPriceTracker API below is kept for graded values and products TCGCSV doesn't list; before
+// that, everything comes from the PokemonPriceTracker API.
 // Prices update about once a day. Responses are cached and shared by every member (in the database when there is one),
 // so a card costs one lookup a day no matter how many people own or watch it.
 // Without PPT_API_KEY (local demo) a small sample catalog is used instead.
@@ -557,6 +561,130 @@ function fromSealed(s) {
   };
 }
 
+// ---------- Pokémon from our own TCGCSV copy (lib/pokemon-catalog.js) ----------
+/**
+ * Played copies, which TCGCSV doesn't price: Near Mint times the typical discount for a card of that price. Measured
+ * Dec 8, 2026 on 2,921 of the price service's saved cards (median played/Near Mint price, main printing); pricier cards
+ * lose more to wear. A saved price-service answer under a week old gives the real ones instead (withGraded).
+ * [up to this Near Mint price, Lightly Played, Moderately Played, Heavily Played, Damaged]
+ */
+const COND_RATIO = [[5, 0.89, 0.71, 0.49, 0.49], [50, 0.81, 0.62, 0.41, 0.36], [500, 0.72, 0.51, 0.35, 0.27], [Infinity, 0.6, 0.43, 0.31, 0.24]];
+export function playedEstimates(nm) {
+  if (!(nm > 0)) return {};
+  const [, ...ratios] = COND_RATIO.find(([max]) => nm < max);
+  return Object.fromEntries(CONDITIONS.slice(1).map((c, i) => [c, { market: r2(nm * ratios[i]), low: null, estimated: true }]));
+}
+
+/** A pokemon_product row as a catalog product, in fromCard's / fromSealed's shape (points: its price history). */
+export function fromCatalogRow(row, points = []) {
+  const base = {
+    id: row.productId, type: row.type, name: row.name, setName: row.setName, setId: String(row.groupId), number: row.number || null,
+    rarity: row.rarity || null, image: row.image || null, tcgplayerUrl: row.url || `https://www.tcgplayer.com/product/${row.productId}`,
+    ...(row.language === "japanese" ? { language: "japanese" } : {}), source: "tcgcsv", graded: {}, recentSales: [],
+  };
+  const history = cleanHistory(points.map((h) => ({ date: String(h.date).slice(0, 10), price: h.price })));
+  const all = row.prices || {};
+  const order = printingsInOrder(all); // the main printing first (jsonb doesn't keep the saved key order)
+  if (row.type === "sealed") {
+    const v = all[order[0]] || {};
+    return { ...base, prices: { market: v.market ?? null, low: v.low ?? null }, history };
+  }
+  const prices = {};
+  for (const k of order) {
+    const v = all[k];
+    if (v?.market == null && v?.low == null) continue;
+    prices[k] = { "Near Mint": { market: v.market ?? null, low: v.low ?? null }, ...playedEstimates(v.market) };
+  }
+  // A bad Near Mint reading (far under the cheapest copy listed: see goodDays) gives way to the last good day's price.
+  const first = Object.keys(prices)[0];
+  const nm = first && prices[first]["Near Mint"];
+  const today = new Date().toISOString().slice(0, 10);
+  if (nm && nm.low > 0 && nm.market != null && nm.market < nm.low / 2) {
+    const good = [...history].reverse().find((h) => h.date < today && h.price >= nm.low / 2);
+    if (good) {
+      prices[first]["Near Mint"] = { ...nm, market: good.price, tcgplayer: nm.market, corrected: true };
+      Object.assign(prices[first], playedEstimates(good.price));
+    }
+  }
+  // The last 30 days of Near Mint, for blending with eBay sales we verified and for the collection's Floor and Ceiling
+  // (withRawSales).
+  const month = history.filter((h) => Date.now() - new Date(h.date).getTime() < 30 * DAY_MS).map((h) => ({ date: h.date, price: h.price, count: 1 }));
+  return { ...base, prices, rawDays: month.length ? { "Near Mint": month } : {}, history };
+}
+
+// Saved price-service answers (graded values) without their price history, by cache key: { at, card }.
+const GRADED_TTL = 7 * 24 * HOUR;
+const gradedMem = globalThis.__tcgGradedMem ?? (globalThis.__tcgGradedMem = new Map());
+const cardKey = (id, japanese) => pptKey(`/cards/${encodeURIComponent(id)}`, { ...PRICE_PARAMS, ...(japanese ? { language: "japanese" } : {}) });
+const unwrap = (j) => (Array.isArray(j?.data) ? j.data[0] : j?.data) || null;
+async function readGraded(keys) {
+  const want = keys.filter((k) => !(Date.now() - (gradedMem.get(k)?.checked || 0) < 10 * 60000));
+  if (!db || !want.length) return;
+  const found = await db.select({ key: schema.catalogCache.key, fetchedAt: schema.catalogCache.fetchedAt, data: LIGHT_DATA })
+    .from(schema.catalogCache).where(inArray(schema.catalogCache.key, want));
+  const by = new Map(found.map((r) => [r.key, r]));
+  for (const k of want) {
+    const r = by.get(k);
+    gradedMem.set(k, { at: r ? r.fetchedAt.getTime() : 0, card: r ? unwrap(r.data) : null, checked: Date.now() });
+  }
+  if (gradedMem.size > 30000) gradedMem.clear();
+}
+
+/**
+ * Graded values (and real played-copy prices) from the price service's saved answer for this card, refreshed by the
+ * deal bot for cards members own (dealfinder/refresh.py). fetch (the card page): buy a fresh answer when the saved one
+ * is missing or over a week old. Sets p.gradedStale when it's still missing or old.
+ */
+async function withGraded(p, { fetch = false } = {}) {
+  const japanese = p.language === "japanese";
+  const key = cardKey(p.id, japanese);
+  await readGraded([key]).catch(() => {});
+  let g = gradedMem.get(key) || { at: 0, card: null };
+  if ((!g.card || Date.now() - g.at > GRADED_TTL) && fetch && catalogLive()) {
+    try {
+      const j = await ppt(`/cards/${encodeURIComponent(p.id)}`, { ...PRICE_PARAMS, ...(japanese ? { language: "japanese" } : {}) }, GRADED_TTL);
+      g = { at: Date.now(), card: unwrap(j), checked: Date.now() };
+      gradedMem.set(key, g);
+    } catch { /* keep the saved one */ }
+  }
+  p.gradedStale = !g.card || Date.now() - g.at > GRADED_TTL;
+  if (!g.card) return p;
+  const f = fromCard(g.card);
+  p.graded = f.graded;
+  p.recentSales = f.recentSales;
+  p.gradedAt = new Date(g.at).toISOString();
+  // Real played-copy prices from an answer under a week old, in place of the estimates.
+  if (!p.gradedStale) {
+    for (const [printing, conds] of Object.entries(p.prices)) {
+      for (const cond of CONDITIONS.slice(1)) {
+        const real = f.prices?.[printing]?.[cond];
+        if (real?.market > 0) conds[cond] = { market: real.market, low: real.low ?? null };
+      }
+    }
+    const first = Object.keys(p.prices)[0];
+    if (first && first === Object.keys(f.prices || {})[0]) {
+      for (const [cond, days] of Object.entries(f.rawDays || {})) if (cond !== "Near Mint") p.rawDays = { ...p.rawDays, [cond]: days };
+    }
+  }
+  return p;
+}
+
+/** A catalog product with its history, graded values and the eBay sales we verified. */
+async function catalogProduct(row, { sales, graded = false, cachedOnly = false } = {}) {
+  const p = fromCatalogRow(row, await pokemonHistory(row.productId).catch(() => []));
+  if (p.type === "sealed") {
+    // Our own sealed history from before the catalog (sealed_price) under the catalog's.
+    const s = await withSealedHistory(p);
+    const mine = new Set(p.history.map((h) => h.date));
+    return { ...p, history: [...s.history.filter((h) => !mine.has(h.date)), ...p.history].sort((a, b) => a.date.localeCompare(b.date)) };
+  }
+  await withGraded(p, { fetch: graded && !cachedOnly });
+  return withOurSales(p, sales);
+}
+
+/** The cron job's Pokémon catalog import (lib/pokemon-catalog.js). */
+export { refreshPokemon as refreshPokemonCatalog, pokemonImportStatus, pokemonSource, setPokemonSource } from "@/lib/pokemon-catalog";
+
 /**
  * One product (card or sealed) by TCGplayer product ID, with prices, slab values and 90 days of history.
  * With { cachedOnly: true } it returns undefined instead of spending API credits when the product isn't cached.
@@ -596,6 +724,7 @@ export async function prefetchProducts(ids, { light = false } = {}) {
   const unique = [...new Set(ids.map(String))].filter((id) => !isMemberId(id) && !isToppsId(id) && !isTcgId(id));
   await prefetchTcg(ids); // Star Wars and Lorcana price histories, one read a game
   if (!db || !unique.length) return null;
+  if (await catalogOn()) return prefetchCatalog(unique);
   const now = Date.now();
   const keys = catalogLive() ? unique.flatMap((id) => [
     pptKey(`/cards/${encodeURIComponent(id)}`, PRICE_PARAMS),
@@ -623,8 +752,31 @@ export async function prefetchProducts(ids, { light = false } = {}) {
   return sales;
 }
 
+/** prefetchProducts with our TCGCSV copy: rows and histories, saved graded answers (no history) and our sales. */
+async function prefetchCatalog(ids) {
+  const sales = new Map();
+  try {
+    await prefetchPokemon(ids);
+    const cards = ids.map(peekPokemonRow).filter((r) => r?.type === "card");
+    const keys = cards.map((r) => cardKey(r.productId, r.language === "japanese"));
+    const [, sold] = await Promise.all([
+      readGraded(keys),
+      db.select().from(schema.sales).where(and(inArray(schema.sales.productId, ids), inArray(schema.sales.kind, ["graded", "raw"]),
+        gte(schema.sales.soldAt, new Date(Date.now() - 90 * DAY_MS)))),
+    ]);
+    for (const s of sold) (sales.get(s.productId) || sales.set(s.productId, []).get(s.productId)).push(s);
+  } catch { return null; } // fall back to one product at a time
+  return sales;
+}
+
 // anyAge: use a saved copy however old (pages that only need a card's name, set and picture, like the sales feed).
-async function pricedProduct(id, { cachedOnly = false, language = "english", sales, anyAge = false } = {}) {
+// graded (the card page): buy a fresh graded answer when the saved one is over a week old (catalog products only).
+async function pricedProduct(id, { cachedOnly = false, language = "english", sales, anyAge = false, graded = false } = {}) {
+  // Our own TCGCSV copy first (no credits); the price service only for what it doesn't list.
+  if (await catalogOn()) {
+    const row = await pokemonRow(id).catch(() => null);
+    if (row) return catalogProduct(row, { sales, graded, cachedOnly });
+  }
   if (!catalogLive()) return SAMPLE.find((p) => p.id === String(id)) || null;
   // Same request (and cache entry) as the deal bot's price lookups; prices update about once a day.
   // Japanese cards are a separate catalog: the bot adds language=japanese, so we do too and share its copy.
@@ -722,6 +874,7 @@ export async function searchProducts(q) {
   const typed = spellVariants(raw.replace(/\b(japanese|japan|jp|jpn|english|eng)\b/gi, " ")).replace(/\s+/g, " ").trim().replace(/(\S\s+)pac$/i, "$1pack");
   const term = expandSealed(typed).replace(/\s+/g, " ").trim();
   if (term.length < 2) return [];
+  if (await catalogOn()) return searchFromCatalog(term, { wantsJapanese, wantsEnglish });
   // Named a sealed product type ("surging sparks etb", "151 booster box"): sealed only, and a number like 151 is part
   // of the name, not a card number.
   const sealedType = wantsJapanese ? null : sealedTypeIn(term);
@@ -810,6 +963,74 @@ export async function searchProducts(q) {
   }).sort((x, y) => y.s - x.s || x.at - y.at || x.jp - y.jp).map((x) => x.p).slice(0, 24);
 }
 
+const SEARCH_SKIP = new Set(["pokemon", "tcg", "card", "cards"]);
+/**
+ * searchProducts on our TCGCSV copy (lib/pokemon-catalog.js): the same rules, answered from the database. Each typed
+ * word must start a word of the product's name, set name, set code or number; a TAG TEAM search also takes each
+ * word's evolution family. Candidates come most valuable first, then are ranked like the price service's (matchScore),
+ * English and Japanese alternating among equal matches. Nothing has every word: typos (trigram word similarity), then
+ * every word but one.
+ */
+async function searchFromCatalog(term, { wantsJapanese, wantsEnglish }) {
+  const language = wantsJapanese ? "japanese" : wantsEnglish ? "english" : null;
+  const sealedType = wantsJapanese ? null : sealedTypeIn(term);
+  if (sealedType) {
+    const ws = searchWords(term).filter((w) => !SEARCH_SKIP.has(w));
+    const found = await searchRows({ words: ws.map((w) => [w]), type: "sealed", limit: 60 });
+    if (found.length) {
+      return found.map((r) => fromCatalogRow(r))
+        // A case (several boxes) after the box itself, unless the member asked for a case; then most valuable first.
+        .map((p, i) => ({ p, s: /\bcase\b/i.test(p.name) && !/\bcase\b/i.test(term) ? 0 : 1, i }))
+        .sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.p).slice(0, 24);
+    }
+  }
+  const tag = isTagSearch(term);
+  const parsed = { ...splitQuery(term), tag };
+  const ws = searchWords(tag ? parsed.name.replace(TAG_WORDS, " ") : parsed.name).filter((w) => !SEARCH_SKIP.has(w));
+  const groups = ws.map((w) => [w, ...(tag ? (RELATIVES.get(w) || []).slice(0, 3) : [])]);
+  const { number } = parsed;
+  const head = number ? catalogNumHead(number) : null;
+  const complete = number && (number.includes("/") ? /\/[a-z0-9-]{2,}$/i.test(number) : number.replace(/\D/g, "").length >= 3 || /[a-z]/i.test(number));
+  const lookups = [];
+  if (ws.length && head) lookups.push(searchRows({ words: groups, num: head, numPrefix: !complete, language, limit: 100 }));
+  if (ws.length) lookups.push(searchRows({ words: groups, language, limit: 150 }));
+  // "charizard 151": the "number" may be part of a set's or product's name.
+  if (ws.length && number) lookups.push(searchRows({ words: [...groups, ...searchWords(number).map((w) => [w])], language, limit: 60 }));
+  if (!ws.length && head) lookups.push(searchRows({ num: head, numPrefix: !complete, language, type: "card", limit: 100 }));
+  let found = (await Promise.all(lookups)).flat();
+  if (!found.length && ws.length) found = await fuzzyRows({ words: ws, language, limit: 60 });
+  if (!found.length && ws.length >= 3) {
+    const near = await Promise.all(ws.slice(0, 4).map((_, i) => searchRows({ words: groups.filter((__, j) => j !== i), language, limit: 30 })));
+    found = near.flat();
+  }
+  const seen = new Set();
+  const all = found.filter((r) => (seen.has(r.productId) ? false : seen.add(r.productId))).map((r) => fromCatalogRow(r));
+  // Beyond matchScore: a "number" that's in the set's name ("charizard 151": the 151 set's Charizards), and a name
+  // with each typed word whole ("mew": Mew before Mewtwo).
+  const numWords = number ? searchWords(number) : [];
+  const bonus = (p) => {
+    const set = searchWords(p.setName);
+    const name = searchWords(p.name);
+    return (numWords.length && numWords.every((w) => set.includes(w)) ? 3 : 0) + (ws.length && ws.every((w) => name.includes(w)) ? 0.5 : 0);
+  };
+  const pos = { english: 0, japanese: 0 };
+  return all.map((p) => {
+    const lang = p.language === "japanese" ? "japanese" : "english";
+    return { p, s: matchScore(p, parsed) + bonus(p), at: pos[lang]++, jp: lang === "japanese" ? 1 : 0 };
+  }).sort((x, y) => y.s - x.s || x.at - y.at || x.jp - y.jp).map((x) => x.p).slice(0, 24);
+}
+
+/** findCard's search on our TCGCSV copy: cards for a name and maybe a number, best match first. */
+async function catalogCardSearch(text, language, limit) {
+  const parsed = { ...splitQuery(text), tag: false };
+  const ws = searchWords(parsed.name).filter((w) => !SEARCH_SKIP.has(w));
+  const head = parsed.number ? catalogNumHead(parsed.number) : null;
+  let found = await searchRows({ words: ws.map((w) => [w]), num: head, language, type: "card", limit: 60 });
+  if (!found.length && ws.length) found = await fuzzyRows({ words: ws, num: head, language, type: "card", limit: 60 });
+  return found.map((r) => fromCatalogRow(r)).map((p, i) => ({ p, s: matchScore(p, parsed), i }))
+    .sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.p).slice(0, limit * 3);
+}
+
 /**
  * Sealed products of the sets a search names ("heroes ascended booster pa"), in any word order, with the rest of the
  * words in the product's name. Just a set's name: its six priciest products. The set's list is cached and shared.
@@ -869,7 +1090,7 @@ export async function findCardOptions(args, max = 8) {
 }
 
 async function cardMatches({ name, number, language = "english", setName = "", variant = "" }, all) {
-  if (!catalogLive()) {
+  if (!catalogLive() && !(await catalogOn())) {
     const n = String(name || "").toLowerCase();
     return SAMPLE.filter((p) => p.type === "card" && p.name.toLowerCase().includes(n) && (!number || p.number === number));
   }
@@ -902,8 +1123,9 @@ async function cardMatches({ name, number, language = "english", setName = "", v
     num.includes("/") && `${printed} ${num.split("/")[0]}`, printed].filter(Boolean))];
   const found = [];
   for (let i = 0; i < tries.length && i < 5; i++) {
-    const j = await ppt("/cards", { search: tries[i].slice(0, 80), limit: all ? "10" : "5", ...(japanese ? { language: "japanese" } : {}) }, 7 * 24 * HOUR);
-    const list = (j?.data || []).map((c) => ({ ...fromCard(c), ...(japanese ? { language: "japanese" } : {}) }));
+    const list = (await catalogOn()) ? await catalogCardSearch(tries[i], japanese ? "japanese" : "english", all ? 10 : 5)
+      : ((await ppt("/cards", { search: tries[i].slice(0, 80), limit: all ? "10" : "5", ...(japanese ? { language: "japanese" } : {}) }, 7 * 24 * HOUR))?.data || [])
+        .map((c) => ({ ...fromCard(c), ...(japanese ? { language: "japanese" } : {}) }));
     for (const p of list) if (!found.some((x) => x.id === p.id) && numberOk(p) && variantOk(p)) found.push(p);
     // A number read without its set total: a result showing the full number ("074/131") leads to every version.
     if (num && !num.includes("/")) {
@@ -940,7 +1162,12 @@ async function rememberCount(name, n) {
 
 /** Every English set, newest first. The list rarely changes, so it's cached for a week. */
 export async function listSets() {
+  if (await catalogOn()) return catalogSets();
   if (!catalogLive()) return SAMPLE_SETS.map((s) => ({ ...s, total: sampleCards[s.name].length }));
+  return pptSets();
+}
+
+async function pptSets() {
   const [j, counts] = await Promise.all([ppt("/sets", { sortBy: "releaseDate", sortOrder: "desc", limit: "500" }, 7 * 24 * HOUR), loadedCounts()]);
   return (j?.data || []).map((s) => ({
     id: String(s.id ?? s.tcgPlayerId ?? s.name), name: s.name, series: s.series || null, releaseDate: s.releaseDate || null,
@@ -950,11 +1177,45 @@ export async function listSets() {
 }
 
 /**
+ * The English sets from our TCGCSV copy, with the price service's set list (one lookup a week) for each set's series
+ * and logo. A set only TCGCSV has yet (new this week) comes with its booster pack as its picture; its era goes by its
+ * release date (lib/sets.js eraOf).
+ */
+async function catalogSets() {
+  const [mine, theirs] = await Promise.all([pokemonSets(), catalogLive() ? pptSets().catch(() => []) : []]);
+  const english = mine.filter((s) => s.language === "english" && (s.total || s.sealed));
+  const byName = new Map(english.map((s) => [s.name, s]));
+  const out = theirs.map((s) => {
+    const t = byName.get(s.name);
+    return t ? { ...s, total: t.total || s.total, releaseDate: s.releaseDate || t.releaseDate, image: s.image || t.image } : s;
+  });
+  const known = new Set(theirs.map((s) => s.name));
+  for (const t of english) {
+    if (!known.has(t.name)) out.push({ id: t.id, name: t.name, series: null, releaseDate: t.releaseDate, printedTotal: null, total: t.total, image: t.image });
+  }
+  return out.sort((a, b) => String(b.releaseDate || "").localeCompare(String(a.releaseDate || "")));
+}
+
+/** Card numbers in order: "004/102" before "010/102", "TG01" after the numbered cards. */
+const byNumber = (a, b) => {
+  const n = (p) => { const m = /^(\d+)/.exec(String(p.number || "")); return m ? Number(m[1]) : Infinity; };
+  return n(a) - n(b) || String(a.number || "").localeCompare(String(b.number || ""));
+};
+
+/**
  * Every card in a set, with prices (no history). Costs one credit per card, so it's cached for 3 days and shared.
  * savedOnly (the public set pages, which search engines crawl): the last saved copy however old, and undefined when the
  * set has never been loaded, so a visitor or a crawler never spends credits.
  */
 export async function getSetCards(setName, { savedOnly = false } = {}) {
+  if (await catalogOn()) {
+    const list = await pokemonSetRows(setName, "card").catch(() => null);
+    if (list?.length) {
+      const cards = list.map((r) => fromCatalogRow(r)).sort(byNumber);
+      void rememberCount(setName, cards.length);
+      return cards;
+    }
+  }
   if (!catalogLive()) return SAMPLE.filter((p) => p.type === "card" && p.setName === setName);
   const j = await ppt("/cards", { set: setName, fetchAllInSet: "true" }, savedOnly ? Infinity : 3 * 24 * HOUR, savedOnly);
   if (j === MISS) return undefined;
@@ -965,6 +1226,10 @@ export async function getSetCards(setName, { savedOnly = false } = {}) {
 
 /** A set's sealed products (booster boxes, ETBs, tins...), priced. Up to 50, cached 3 days and shared (50 credits). */
 export async function getSetSealed(setName) {
+  if (await catalogOn()) {
+    const list = await pokemonSetRows(setName, "sealed").catch(() => null);
+    if (list) return list.map((r) => fromCatalogRow(r)).sort((a, b) => (b.prices.market ?? 0) - (a.prices.market ?? 0));
+  }
   if (!catalogLive()) return SAMPLE.filter((p) => p.type === "sealed" && p.setName === setName);
   const j = await ppt("/sealed-products", { set: setName, limit: "50" }, 3 * 24 * HOUR);
   return (j?.data || []).map(fromSealed).sort((a, b) => (b.prices.market ?? 0) - (a.prices.market ?? 0));

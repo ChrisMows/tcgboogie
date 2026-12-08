@@ -13,6 +13,7 @@ import CardThumb from "@/components/CardThumb";
 import ItemForm from "@/components/ItemForm";
 import { useToast } from "@/components/Toast";
 import { addItem, cardFromLink, productDetails, quickAdd, searchByPhoto, searchCatalog } from "@/app/app/collection/actions";
+import { MIN_SEARCH, narrowResults } from "@/lib/search-narrow";
 import { reportSaleAction } from "@/app/app/cards/[id]/actions";
 import { money, nmPrice } from "@/lib/collection";
 
@@ -74,15 +75,19 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   // Answers already fetched this visit (5 minutes): typing a search again, or backspacing to it, reuses them instead
   // of asking the server, so adding many cards quickly doesn't run into the search limit.
   const answers = useRef(new Map());
+  const last = useRef(null); // the last answer from the server, { term, results }, for narrowing (lib/search-narrow.js)
 
   useEffect(() => {
     const term = q.trim();
     setLinkNote(null);
-    if (term.length < 2) { if (!photo) { setResults(null); setError(null); } return; }
+    if (term.length < MIN_SEARCH) { if (!photo) { setResults(null); setError(null); } return; }
     setPhoto(null);
     const n = ++seq.current;
-    setSearching(true);
     const link = cardLinkIn(term);
+    // Still typing the same search ("chariz" -> "charizard"): narrow what's shown instead of searching again.
+    const narrowed = link ? null : narrowResults(last.current, term);
+    if (narrowed) { setSearching(false); setError(null); setResults(narrowed); setShown(PAGE); return; }
+    setSearching(true);
     const t = setTimeout(async () => {
       if (link) {
         const res = await cardFromLink(link).catch(() => ({ status: "declined", message: "We couldn't read that link. Please try again." }));
@@ -101,7 +106,8 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
       }
       if (n !== seq.current) return; // a newer search is on its way
       setSearching(false);
-      if (!res.ok) { setResults([]); setError(res.error); return; }
+      if (!res.ok) { last.current = null; setResults([]); setError(res.error); return; }
+      last.current = { term, results: res.results };
       setError(null);
       setResults(res.results);
       setShown(PAGE);
@@ -217,8 +223,8 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
           </div>
         </form>
       )}
-      {q.trim().length >= 2 && !searching && !cardLinkIn(q) && <CardRequest query={q} />}
-      {q.trim().length >= 2 && !searching && results && results.length === 0 && !photo && (
+      {q.trim().length >= MIN_SEARCH && !searching && !cardLinkIn(q) && <CardRequest query={q} />}
+      {q.trim().length >= MIN_SEARCH && !searching && results && results.length === 0 && !photo && (
         <SuggestIdea source="search" className="link-btn small idea-inline" label="Looking for something else, like a feature or another game? Tell us →"
           prompt={`You searched for "${q.trim().slice(0, 60)}". What were you hoping to find or do?`} context={{ search: q.trim() }} />
       )}

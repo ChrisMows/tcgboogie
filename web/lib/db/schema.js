@@ -258,6 +258,43 @@ export const swuProducts = pgTable("swu_product", {
   updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
 }, (t) => [index("swu_product_group_idx").on(t.groupId)]);
 
+// Every Pokémon card and sealed product, English (TCGCSV category 3) and Japanese cards (category 85), copied once a day
+// from TCGCSV's free TCGplayer files (lib/pokemon-catalog.js). The ID is TCGplayer's product number, the same one
+// collections, wishlists, price alerts, pulls and sales store, and the same the price service used ("42382"). Search
+// reads `search` through a trigram index (the pg_trgm extension); the set lists are in app_setting "pokemon_sets".
+// Catalog data only, no member data: the import rewrites rows freely.
+export const pokemonProducts = pgTable("pokemon_product", {
+  productId: text("product_id").primaryKey(), // TCGplayer product ID ("42382")
+  language: text("language").notNull(), // english / japanese
+  groupId: integer("group_id").notNull(), // TCGplayer's set
+  setName: text("set_name").notNull(), // TCGplayer's set name ("SV08: Surging Sparks")
+  type: text("type").notNull(), // card / sealed
+  name: text("name").notNull(),
+  number: text("number"),
+  num: text("num"), // the number before the slash, upper case, no leading zeros ("4", "TG01" -> "TG01", "SWSH180")
+  rarity: text("rarity"),
+  image: text("image"),
+  url: text("url"),
+  prices: jsonb("prices"), // { Holofoil: { market, low }, "Reverse Holofoil": { market, low } } Near Mint, by printing
+  price: doublePrecision("price"), // the lead printing's Near Mint market price (search order, price history)
+  search: text("search").notNull(), // " charizard base set 004 102 4 ..." lower-case words, for search
+  updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
+}, (t) => [
+  index("pokemon_product_group_idx").on(t.groupId),
+  index("pokemon_product_set_idx").on(t.setName),
+  index("pokemon_product_num_idx").on(t.num),
+  index("pokemon_product_search_idx").using("gin", t.search.op("gin_trgm_ops")),
+]);
+
+// Each Pokémon product's Near Mint market price (its lead printing) once a day: our own price history, from the daily
+// import and, for the days before it began, TCGCSV's daily price archives (deploy/pokemon_price_backfill.py). About 400
+// days are kept.
+export const pokemonPriceDays = pgTable("pokemon_price_day", {
+  productId: text("product_id").notNull(),
+  day: date("day").notNull(),
+  price: doublePrecision("price").notNull(),
+}, (t) => [primaryKey({ columns: [t.productId, t.day] })]);
+
 // A member's saved deal filters (see lib/filters.js for the shape of `filters`).
 export const profiles = pgTable("profile", {
   id: serial("id").primaryKey(),

@@ -3,7 +3,7 @@ import os from "node:os";
 import { and, count, desc, eq, gte, ilike, max, ne, or, sql } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { compActive, effectiveTier, signupOpen } from "@/lib/access";
-import { catalogLive, pingPriceService, priceServiceStatus } from "@/lib/catalog";
+import { catalogLive, pingPriceService, pokemonImportStatus, pokemonSource, priceServiceStatus } from "@/lib/catalog";
 import { db, schema } from "@/lib/db";
 import { billingLive, billingStatus } from "@/lib/billing";
 import { epnLive } from "@/lib/ebay-link";
@@ -97,6 +97,19 @@ export async function systemStatus({ pingPrices = false } = {}) {
       [busy ? `Busy: too many lookups in one minute (the plan allows about 60, shared with the deal bot); lookups pause a minute and pages use saved prices · last call ${ago(s.at)}`
         : r ? `Test: ${r.ok ? "OK" : `failed (${r.code ?? r.detail})`} in ${r.ms} ms` : s.at ? `Last call ${ago(s.at)} (${s.code})` : "Key set · no calls since the last restart (use Test to check)",
         credits !== null ? `${credits.toLocaleString()} credits left today` : null].filter(Boolean).join(" · "));
+  }
+
+  // Every Pokémon card and sealed product from TCGCSV (lib/pokemon-catalog.js), and which source the site reads.
+  if (db) {
+    const [imp, source] = await Promise.all([pokemonImportStatus().catch(() => null), pokemonSource().catch(() => "ppt")]);
+    const overdue = imp?.at && Date.now() - new Date(imp.at).getTime() > 30 * 3600 * 1000;
+    const ready = (imp?.rounds || 0) > 0;
+    add("Data", "Pokémon catalog (TCGCSV)", !imp ? "warn" : overdue ? "warn" : "ok",
+      [!imp ? "Not imported yet: the price-alert job imports 30 sets a run" : `Prices of ${imp.day} · ${imp.sets} sets${imp.products ? ` · ${imp.products.toLocaleString()} products` : ""}`,
+        imp?.left ? `this round: ${imp.left} sets to go` : imp ? `last full round ${ago(imp.roundDoneAt)}` : null,
+        overdue ? "no new sets imported for over a day" : null,
+        `Site reads Pokémon from ${source === "tcgcsv" ? "this catalog (PPT only for graded values and gaps)" : `the price service${ready ? "" : " (switch after the first full round)"}`}`]
+        .filter(Boolean).join(" · "));
   }
 
   // Typed in by hand from the graders' sites, and members decide on them (lib/grading.js).

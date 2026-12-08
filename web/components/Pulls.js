@@ -8,6 +8,7 @@ import CardThumb from "@/components/CardThumb";
 import ShareLink from "@/components/ShareLink";
 import { useToast } from "@/components/Toast";
 import { searchCatalog } from "@/app/app/collection/actions";
+import { MIN_SEARCH, narrowResults } from "@/lib/search-narrow";
 import {
   addPullAction, changePullQuantity, pullSetCards, collectPullAction, collectPullsAction, createOpeningAction, removePullAction, searchOpenedProduct, shareOpening, updateOpeningAction,
 } from "@/app/app/pulls/actions";
@@ -29,16 +30,20 @@ function useCatalogSearch(q, search = searchCatalog) {
   const [searching, setSearching] = useState(false);
   const seq = useRef(0);
   const answers = useRef(new Map());
+  const last = useRef(null); // the last answer, for narrowing while the member keeps typing (lib/search-narrow.js)
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { setResults(null); setError(null); setSearching(false); return; }
+    if (term.length < MIN_SEARCH) { setResults(null); setError(null); setSearching(false); return; }
     const n = ++seq.current;
+    const narrowed = narrowResults(last.current, term);
+    if (narrowed) { setSearching(false); setError(null); setResults(narrowed); return; }
     setSearching(true);
     const t = setTimeout(async () => {
       const key = term.toLowerCase();
       const res = answers.current.get(key) || await search(term).catch(() => ({ ok: false, error: "The search didn't answer. Please try again." }));
       if (res.ok) answers.current.set(key, res);
       if (n !== seq.current) return;
+      last.current = res.ok ? { term, results: res.results } : null;
       setSearching(false);
       if (!res.ok) { setResults([]); setError(res.error); return; }
       setError(null);

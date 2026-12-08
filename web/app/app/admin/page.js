@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ebaySearch } from "@/lib/ebay-link";
-import { adminRemoveCollectionLock, connectStripe, grantComp, moveSubscribers, removeMemberPhone, renameMember, revokeComp, sendReleaseEmail, setPlan, testAlert, testRecap, testReleaseEmail } from "./actions";
+import { adminRemoveCollectionLock, connectStripe, grantComp, moveSubscribers, removeMemberPhone, renameMember, revokeComp, sendReleaseEmail, setPlan, switchPokemonSource, testAlert, testRecap, testReleaseEmail } from "./actions";
 import { RELEASES } from "@/lib/release-notes";
 import { releaseEmailStatus } from "@/lib/release-email";
 import AdminFeatures from "@/components/AdminFeatures";
@@ -23,6 +23,7 @@ import { featureMap } from "@/lib/feature-map";
 import { FEATURES, LIMITS, PLANS } from "@/lib/plans";
 import { settingsSummary } from "@/lib/settings-backup";
 import { ago, memberCounts, memberDetail, recentAdminLog, requireAdmin, searchMembers, systemStatus } from "@/lib/admin";
+import { pokemonSource } from "@/lib/catalog";
 import { hasLock } from "@/lib/collection-lock";
 
 export const metadata = { title: "Admin", robots: { index: false } };
@@ -109,7 +110,7 @@ const CHANNEL_NAMES = { email: "Email", discord: "Discord DM", sms: "Text" };
 
 async function Status({ ping, test, why, stripe, recap, backup }) {
   const settings = settingsSummary();
-  const [checks, counts] = await Promise.all([systemStatus({ pingPrices: ping }), memberCounts()]);
+  const [checks, counts, pokemon] = await Promise.all([systemStatus({ pingPrices: ping }), memberCounts(), pokemonSource().catch(() => "ppt")]);
   const tested = String(test || "").split(",").filter(Boolean).map((x) => x.split(":"));
   const groups = [...new Set(checks.map((c) => c.group))];
   const problems = checks.filter((c) => c.state === "down" || c.state === "warn").length;
@@ -146,6 +147,14 @@ async function Status({ ping, test, why, stripe, recap, backup }) {
         <form action={testAlert} style={{ flex: "none" }}><button className="btn sm primary" title="Sends a sample alert to you on every channel that's set up. A channel that passes stops showing its earlier failures as a problem.">Send me a test alert</button></form>
         <form action={testRecap} style={{ flex: "none" }}><button className="btn sm" title="Emails you a preview of your recap">Email me a recap preview</button></form>
         <Link href="/app/admin?ping=1" className="btn sm" style={{ flex: "none" }} title="Makes one tiny price-service request (1 credit)">Test price service now</Link>
+        <form action={switchPokemonSource} style={{ flex: "none" }}>
+          <input type="hidden" name="source" value={pokemon === "tcgcsv" ? "ppt" : "tcgcsv"} />
+          <button className="btn sm" title={pokemon === "tcgcsv"
+            ? "Pokémon search, sets and prices go back to the price service (credits). Members' data doesn't change."
+            : "Pokémon search, sets and Near Mint prices come from our TCGCSV catalog (no credits); the price service only for graded values and products TCGCSV lacks. Members' data doesn't change. Switch back any time."}>
+            {pokemon === "tcgcsv" ? "Pokémon: back to the price service" : "Pokémon: use the TCGCSV catalog"}
+          </button>
+        </form>
         {process.env.STRIPE_SECRET_KEY ? <form action={connectStripe} style={{ flex: "none" }}><button className="btn sm" title="Creates the Premium price and the payment webhook in Stripe. Safe to press again.">Set up Stripe</button></form> : null}
         {process.env.STRIPE_SECRET_KEY ? <form action={moveSubscribers} style={{ flex: "none" }}><button className="btn sm" title={`Moves every current subscriber to $${PLANS.premium.price}/month from their next bill. Nobody is charged or refunded now. Safe to press again.`}>Move subscribers to ${PLANS.premium.price}</button></form> : null}
       </div>

@@ -119,6 +119,12 @@ export default async function CardPage({ params, searchParams }) {
       if (product === undefined) return <div className="notice warn">We can&apos;t look up new card prices right now. Please try this card again tomorrow.</div>;
     }
   }
+  // Our TCGCSV catalog (lib/pokemon-catalog.js) has the card for free, but its graded values come from the price service:
+  // a card whose saved graded answer is missing or over a week old gets a fresh one here, under the same limits.
+  if (product?.gradedStale && product.type === "card" && await allow("cardPage", user.id)
+    && await allow("cardPageDay", user.id) && await allow("siteLookups", "site") && !await creditsLow()) {
+    product = await getProduct(id, { language, graded: true }).catch(() => product);
+  }
   if (product === null) notFound();
   const p = slim(product);
   // "Charizard ex 199/165 · Scarlet & Violet 151" (the number isn't repeated when the name already has it).
@@ -375,8 +381,8 @@ export default async function CardPage({ params, searchParams }) {
                   <div className="cond-grid">
                     {Object.entries(byCond).sort(([a], [b]) => condRank(a) - condRank(b)).map(([cond, v]) => (
                       <a key={cond} className="cond-cell cond-link" href={tcgListings(printing, cond)} target="_blank" rel="noopener noreferrer"
-                        title={`${v.ebaySales ? `TCGplayer's sales from the last 30 days plus ${v.ebaySales} eBay sale${v.ebaySales === 1 ? "" : "s"} we verified. ` : v.corrected ? `TCGplayer's latest reading ($${v.tcgplayer}) was far below any copy listed, so this is its last good price. ` : ""}See ${cond} listings on ${p.topps ? "eBay" : "TCGplayer"}`}>
-                        <span className="small muted">{COND_SHORT[cond] || cond}{v.ebaySales ? " · with eBay" : ""}</span><b>{cardMoney(v.market)}</b>
+                        title={`${v.ebaySales ? `TCGplayer's sales from the last 30 days plus ${v.ebaySales} eBay sale${v.ebaySales === 1 ? "" : "s"} we verified. ` : v.corrected ? `TCGplayer's latest reading ($${v.tcgplayer}) was far below any copy listed, so this is its last good price. ` : v.estimated ? "Estimated from the Near Mint price: played copies of cards at this price typically sell for about this much. " : ""}See ${cond} listings on ${p.topps ? "eBay" : "TCGplayer"}`}>
+                        <span className="small muted">{COND_SHORT[cond] || cond}{v.ebaySales ? " · with eBay" : v.estimated ? " · est." : ""}</span><b>{cardMoney(v.market)}</b>
                       </a>
                     ))}
                   </div>

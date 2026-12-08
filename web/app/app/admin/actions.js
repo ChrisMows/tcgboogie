@@ -17,6 +17,7 @@ import { sendTestAlert } from "@/lib/price-alerts";
 import { sendRecapPreview } from "@/lib/recap";
 import { releaseByVersion, sendRelease, sendReleaseTest } from "@/lib/release-email";
 import { setPictureFromRequest } from "@/lib/card-images";
+import { setPokemonSource } from "@/lib/catalog";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { captionFor, marketItem, withConfirmed } from "@/lib/market";
@@ -208,6 +209,17 @@ export async function testAlert() {
   const code = results.map((r) => `${r.channel}:${r.ok === true ? "ok" : r.ok === false ? "fail" : "off"}`).join(",");
   const why = results.filter((r) => r.ok === false).map((r) => `${r.channel}: ${r.detail}`).join(" | ").slice(0, 300);
   redirect(`/app/admin?test=${encodeURIComponent(code)}${why ? `&why=${encodeURIComponent(why)}` : ""}`);
+}
+
+/** Admin → Status: read Pokémon from our TCGCSV catalog ("tcgcsv") or the price service ("ppt"). Takes effect within a minute. */
+export async function switchPokemonSource(formData) {
+  const admin = await requireAdmin();
+  const source = formData.get("source") === "tcgcsv" ? "tcgcsv" : "ppt";
+  await setPokemonSource(source);
+  await logAdminAction(admin, "pokemon_source", { source });
+  await log("prices", "info", `Pokémon prices now come from ${source === "tcgcsv" ? "the TCGCSV catalog" : "the price service"} (switched by an admin)`);
+  revalidatePath("/app/admin");
+  redirect("/app/admin");
 }
 
 /** Email the signed-in admin a preview of their recap. */

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { bringIntoView } from "@/lib/bring-into-view";
 import CardThumb from "@/components/CardThumb";
 import { productDetails, searchCatalog } from "@/app/app/collection/actions";
+import { MIN_SEARCH, narrowResults } from "@/lib/search-narrow";
 import { CONDITIONS, GRADERS, fitGrade, gradeOption, gradesFor, marketValue, money, nmPrice } from "@/lib/collection";
 
 /**
@@ -64,14 +65,18 @@ function Search({ onPick, isDemo }) {
   const [error, setError] = useState(null);
   const [searching, setSearching] = useState(false);
   const n = useRef(0);
+  const last = useRef(null); // the last answer, for narrowing while the member keeps typing (lib/search-narrow.js)
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { setResults(null); setError(null); return; }
+    if (term.length < MIN_SEARCH) { setResults(null); setError(null); return; }
     const mine = ++n.current;
+    const narrowed = narrowResults(last.current, term);
+    if (narrowed) { setSearching(false); setError(null); setResults(narrowed); return; }
     setSearching(true);
     const t = setTimeout(async () => {
       const res = await searchCatalog(term);
       if (mine !== n.current) return;
+      last.current = res.ok ? { term, results: res.results } : null;
       setSearching(false);
       setError(res.ok ? null : res.error);
       setResults(res.ok ? res.results : []);
@@ -86,7 +91,7 @@ function Search({ onPick, isDemo }) {
         {searching && <span className="small muted">Searching…</span>}
       </div>
       {error && <div className="hint">{error}</div>}
-      {q.trim().length >= 2 && !searching && <CardRequest query={q} />}
+      {q.trim().length >= MIN_SEARCH && !searching && <CardRequest query={q} />}
       {results && results.length > 0 && (
         <ul className="results trade-results">
           {results.slice(0, 8).map((p) => (

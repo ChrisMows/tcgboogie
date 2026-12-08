@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { db, schema } from "@/lib/db";
 import { log } from "@/lib/log";
 import { runPriceAlerts } from "@/lib/price-alerts";
-import { recordSealedPrices } from "@/lib/catalog";
+import { recordSealedPrices, refreshPokemonCatalog } from "@/lib/catalog";
 import { runRecaps } from "@/lib/recap";
 import { runSellHigh } from "@/lib/sell-high";
 import { sendAdminAlerts } from "@/lib/admin-alerts";
@@ -60,6 +60,12 @@ async function handle(req) {
     try { summary.japaneseSealed = await japaneseSealed.refresh(); } catch (e) {
       summary.japaneseSealed = { error: e.message };
       await log("prices", "warn", `Japanese sealed price import failed: ${e.message}`);
+    }
+    // Every Pokémon card and sealed product from TCGCSV (lib/pokemon-catalog.js): the next 30 sets every run (~20-30 s),
+    // a full round (about 690 sets) in under a day. Runs whether or not the site reads it yet (Admin → Status).
+    try { summary.pokemon = await refreshPokemonCatalog(); } catch (e) {
+      summary.pokemon = { error: e.message };
+      await log("prices", "warn", `Pokémon catalog import failed: ${e.message}`);
     }
     // Sealed price history (ours), before sell-high so today's moves count.
     try { summary.sealed = await recordSealedPrices(); } catch (e) {

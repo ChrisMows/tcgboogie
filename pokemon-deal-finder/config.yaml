@@ -249,6 +249,9 @@ refresh:
   per_check: 10
   daily_lookups: 3000
   max_age_hours: 22          # a little under the 24-hour price life, so pages never find one out of date
+  # Once the website reads Pokémon from its TCGCSV catalog (Admin -> Status), only graded values are refreshed here:
+  # cards owned as graded copies every max_age_hours, every other owned or watched card every this many hours.
+  catalog_max_age_hours: 72
 
 # Topps Pokémon cards (1999-2004, not TCG cards): the typical eBay asking price of each card for the website's Topps
 # catalog, one eBay search per card every refresh_days. See dealfinder/topps.py.
