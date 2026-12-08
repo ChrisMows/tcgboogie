@@ -1,15 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { CONDITIONS, GRADERS, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money } from "@/lib/collection";
-import { LOCKED_MESSAGE, openUnlock } from "@/lib/collection-lock-text";
+import LockedErr from "@/components/LockedErr";
 
-const Err = ({ msg }) => (msg ? (
-  <div className="err">
-    {msg}
-    {msg === LOCKED_MESSAGE && <> <button type="button" className="link-btn" onClick={openUnlock}>🔓 Unlock</button></>}
-  </div>
-) : null);
+const Err = LockedErr;
 const COND_SHORT = { "Near Mint": "NM", "Lightly Played": "LP", "Moderately Played": "MP", "Heavily Played": "HP", Damaged: "DMG" };
 const MAIN_GRADERS = ["PSA", "CGC", "BGS"]; // as chips; the rest under Other
 
@@ -41,9 +37,14 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
   const owned = list === "owned";
   const pickGrader = (g) => { setGrader(g); setGrade(fitGrade(g, grade)); };
   const moreErrors = errors.purchasePrice || errors.purchaseDate || errors.customValue;
+  // Save turned back with a problem: bring the first red note into view (it can be above the button on phones).
+  const form = useRef(null);
+  useEffect(() => {
+    if (Object.values(errors || {}).some(Boolean)) bringIntoView(form.current?.querySelector(".err"), { block: "nearest" });
+  }, [errors]);
 
   return (
-    <form className="item-form simple" onSubmit={(e) => {
+    <form className="item-form simple" ref={form} onSubmit={(e) => {
       e.preventDefault();
       onSubmit({ list, kind, printing, condition, grader, grade, quantity, purchasePrice, purchaseDate, customValue, certNumber: kind === "graded" ? certNumber : "", binderId, notes });
     }}>

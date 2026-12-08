@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { savePinAction } from "@/app/app/collection/lock-actions";
 import { PinError } from "@/components/ForgotPin";
+import LockDialog from "@/components/LockDialog";
 import PinPad from "@/components/PinPad";
 import { PIN_LENGTH, UNLOCK_MINUTES } from "@/lib/collection-lock-text";
 
 /**
- * Collection page → padlock, before a PIN exists: a short walk-through (what the lock does, choose a PIN, tap it again)
+ * Collection page → padlock, before a PIN exists: a pop-up walk-through (what the lock does, choose a PIN, tap it again)
  * on the keypad (components/PinPad.js), then the collection locks. The same savePinAction as Settings → Collection lock.
  */
 export default function CollectionLockSetup({ onClose }) {
@@ -21,9 +22,7 @@ export default function CollectionLockSetup({ onClose }) {
   const [state, save, saving] = useActionState(savePinAction, null);
   const [, startSave] = useTransition();
   const pad = useRef(null);
-  const box = useRef(null);
 
-  useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, []); // opened from the padlock above
   useEffect(() => { if (step > 1) pad.current?.focus(); }, [step]);
   useEffect(() => {
     if (state?.ok) { router.refresh(); onClose?.(); }
@@ -47,7 +46,8 @@ export default function CollectionLockSetup({ onClose }) {
   };
 
   return (
-    <div className="panel coll-pop lock-setup" ref={box}>
+    <LockDialog onClose={onClose} label="Lock your collection" busy={saving}>
+    <div className="lock-setup">
       <div className="lock-setup-steps" aria-hidden="true">
         {[1, 2, 3].map((n) => <span key={n} className={n <= step ? "on" : ""} />)}
       </div>
@@ -91,5 +91,6 @@ export default function CollectionLockSetup({ onClose }) {
         </>
       )}
     </div>
+    </LockDialog>
   );
 }

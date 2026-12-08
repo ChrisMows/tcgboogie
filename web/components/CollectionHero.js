@@ -24,7 +24,7 @@ const sinceLabel = (day) => {
  * value chart open in a panel right under the row (one at a time); the chart is open to start with.
  */
 export default function CollectionHero({ summary, day, week, sinceVisit, changes, adding, exportAllowed, tradeAllowed = true, chart, historyDays, plan, prefs, hasCards, lock }) {
-  const [open, setOpen] = useState(hasCards ? "chart" : null); // "alerts" | "chart" | "lock"; the chart starts open
+  const [open, setOpen] = useState(hasCards && !adding ? "chart" : null); // "alerts" | "chart" | "lock"; the chart starts open (not when adding)
   const toggle = (k) => setOpen((o) => (o === k ? null : k));
   const router = useRouter();
   const [locking, startLock] = useTransition();

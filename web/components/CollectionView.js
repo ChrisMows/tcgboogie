@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
 import ItemForm from "@/components/ItemForm";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { useToast } from "@/components/Toast";
 import {
   changeQuantity, editItem, moveItemsToCollection, moveToCollection, removeItem, removeItems, setItemsBinder, setItemsGrading, watchProduct,
@@ -82,6 +83,9 @@ export default function CollectionView({ items, binders, products, watched: watc
   const pickView = (v) => { setView(v); try { localStorage.setItem(viewKey, v); } catch {} };
   // The ⋯ menu on a grade table row (gradeTable): which row's is open. Closes on a click anywhere else or Esc.
   const [menu, setMenu] = useState(null);
+  // An Edit form or a ⋯ menu just opened under a row: show all of it, clear of the header and the phone tab bar.
+  useEffect(() => { if (editing) bringIntoView(document.querySelector(`[data-edit="${editing}"]`)); }, [editing]);
+  useEffect(() => { if (menu) bringIntoView(document.querySelector(".gs-menu-pop")); }, [menu]);
   useEffect(() => {
     if (menu === null) return undefined;
     const close = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !e.target.closest?.(".gs-menu")) setMenu(null); };
@@ -338,7 +342,7 @@ export default function CollectionView({ items, binders, products, watched: watc
                   )}
                 </div>
                 {editing === it.id && (
-                  <div className="item-edit gs-edit">
+                  <div className="item-edit gs-edit" data-edit={it.id}>
                     {products[it.productId] ? (
                       <ItemForm product={products[it.productId]} initial={it} binders={binders} allowList={false} submitLabel="Save changes" onSubmit={(input) => save(it.id, input)} pending={pending} errors={errors} />
                     ) : <p className="muted small">Prices for this card are still loading. Try again in a moment.</p>}
@@ -397,7 +401,7 @@ export default function CollectionView({ items, binders, products, watched: watc
                     onClick={() => window.confirm(`Remove ${short(it.name)}${wishlist ? " from your wishlist" : " from your collection"}?`) && act(() => removeItem(it.id), "Removed.")}>✕</button>
                 </div>
                 {editing === it.id && (
-                  <div className="item-edit">
+                  <div className="item-edit" data-edit={it.id}>
                     {products[it.productId] ? (
                       <ItemForm product={products[it.productId]} initial={it} binders={binders} allowList={false} submitLabel="Save changes" onSubmit={(input) => save(it.id, input)} pending={pending} errors={errors} />
                     ) : <p className="muted small">Prices for this card are still loading. Try again in a moment.</p>}
@@ -450,7 +454,7 @@ export default function CollectionView({ items, binders, products, watched: watc
                       </div>
                     )}
                     <form className="sel-new" onSubmit={doNewBinder}>
-                      <input type="text" value={newBinder} onChange={(e) => setNewBinder(e.target.value)} maxLength={40} placeholder="New binder name" aria-label="New binder name" />
+                      <input type="text" value={newBinder} autoFocus={!binders.length} onChange={(e) => setNewBinder(e.target.value)} maxLength={40} placeholder="New binder name" aria-label="New binder name" />
                       <button type="submit" className="btn sm primary" disabled={pending || !newBinder.trim()}>Make binder</button>
                     </form>
                   </div>

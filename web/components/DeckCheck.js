@@ -2,7 +2,8 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { checkDeck, removeDeck, saveDeck, saveDeckAsNew } from "@/app/app/decks/actions";
 import { toPtcgl } from "@/lib/deck-check";
 
@@ -19,6 +20,10 @@ Energy: 1
 /** Check a deck (app/app/decks/check): paste a list, see if it's legal, its odds, how it compares and what it costs. */
 export default function DeckCheck({ initial = null }) {
   const [res, act, pending] = useActionState(checkDeck, initial);
+  // The verdict renders under the tall list box: bring it up after a check (not on the first load of a saved deck).
+  const out = useRef(null);
+  const first = useRef(res);
+  useEffect(() => { if (res && res !== first.current && !res.error) bringIntoView(out, { block: "start" }); }, [res]);
   return (
     <>
       <form id="deck-check-form" action={act} className="panel deck-check-form">
@@ -29,6 +34,7 @@ export default function DeckCheck({ initial = null }) {
           {res?.error && <span className="deck-check-error" role="alert">{res.error}</span>}
         </div>
       </form>
+      <div ref={out} />
       {res && !res.error && <SaveBar res={res} />}
       {res && !res.error && <Result res={res} />}
     </>

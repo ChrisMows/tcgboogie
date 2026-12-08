@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { listOnEbay } from "@/app/app/collection/sell/actions";
 
 // Shrink photos in the browser (longest side 1600px, JPEG) so uploads are quick and stay under eBay's limits.
@@ -21,6 +22,18 @@ export default function SellForm({ itemId, initial, policies, needsZip, suggeste
   const [format, setFormat] = useState("FIXED_PRICE");
   const [photos, setPhotos] = useState([]); // { file, url }
   const [result, setResult] = useState(null);
+  const photosRef = useRef(null);
+  const pickerRef = useRef(null);
+  const doneRef = useRef(null);
+  // Listed: the long form gives way to a short panel; show it rather than leave the member at the page's foot.
+  useEffect(() => { if (result?.ok) bringIntoView(doneRef, { block: "start" }); }, [result]);
+  // "Add a photo to list" at the bottom: take them to step 1 and open the photo picker.
+  const needPhotos = (e) => {
+    if (photos.length) return;
+    e.preventDefault();
+    bringIntoView(photosRef, { block: "start" });
+    pickerRef.current?.click();
+  };
   const [pending, start] = useTransition();
 
   const addPhotos = async (e) => {
@@ -40,7 +53,7 @@ export default function SellForm({ itemId, initial, policies, needsZip, suggeste
 
   if (result?.ok) {
     return (
-      <div className="panel sell-done">
+      <div className="panel sell-done" ref={doneRef}>
         <h2>🎉 Listed on eBay</h2>
         <p className="muted">Your listing is live. eBay may take a minute to show it in search.</p>
         <a className="btn primary" href={result.url} target="_blank" rel="noopener noreferrer">View your listing on eBay ↗</a>
@@ -53,7 +66,7 @@ export default function SellForm({ itemId, initial, policies, needsZip, suggeste
     <form className="panel sell-form" onSubmit={submit}>
       <div className="sell-step">
         <h2 data-tour="sell-photos">1. Photos <span className="small muted">(required, up to 6: front, back, close-ups)</span></h2>
-        <div className="sell-photos">
+        <div className="sell-photos" ref={photosRef}>
           {photos.map((p, i) => (
             <div key={p.url} className="sell-photo">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,7 +77,7 @@ export default function SellForm({ itemId, initial, policies, needsZip, suggeste
           ))}
           {photos.length < 6 && (
             <label className="sell-add">
-              <input type="file" name="photoPicker" accept="image/*" multiple onChange={addPhotos} hidden />
+              <input ref={pickerRef} type="file" name="photoPicker" accept="image/*" multiple onChange={addPhotos} hidden />
               <span>＋ Add photos</span>
             </label>
           )}
@@ -126,7 +139,7 @@ export default function SellForm({ itemId, initial, policies, needsZip, suggeste
       {result?.error && (
         <div className="notice bad">{result.error}{result.reconnect && <> <a href="/api/ebay/connect">Connect eBay again</a></>}</div>
       )}
-      <button className="btn primary sell-go" data-tour="sell-go" disabled={pending || !photos.length}>
+      <button className="btn primary sell-go" data-tour="sell-go" disabled={pending} onClick={needPhotos}>
         {pending ? "Posting to eBay…" : photos.length ? `List on eBay${format === "AUCTION" ? " (auction)" : ""}` : "Add a photo to list"}
       </button>
       <p className="hint" style={{ textAlign: "center" }}>Posts to your eBay account right away. eBay&apos;s normal selling fees apply.</p>

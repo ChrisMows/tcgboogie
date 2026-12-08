@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { deleteFlipFilter, saveFlipFilter } from "@/app/app/grade-and-flip/actions";
 import { gradeLabel } from "@/lib/collection";
 import { GRADE_TARGETS, GRADING_COMPANIES, MIN_PROFIT, targetName } from "@/lib/grading";
@@ -34,6 +35,7 @@ function Quick({ label, options, value, set, fmt = (o) => o }) {
 export default function GradeFlipFilters({ opts, eras, filter = null, creating = false }) {
   const router = useRouter();
   const formRef = useRef(null);
+  const detailsRef = useRef(null);
   const [target, setTarget] = useState(opts.target);
   const [tier, setTier] = useState(opts.tier);
   const [max, setMax] = useState(opts.maxRaw === null ? "" : String(opts.maxRaw));
@@ -55,7 +57,10 @@ export default function GradeFlipFilters({ opts, eras, filter = null, creating =
   const save = () => start(async () => {
     setError(null);
     const r = await saveFlipFilter({ id: filter?.id || null, name, params: Object.fromEntries(new FormData(formRef.current)) });
-    if (!r.ok) { if (filter && !name.trim()) setMore(true); return setError(r.error); }
+    if (!r.ok) {
+      if (filter && !name.trim()) { setMore(true); bringIntoView(detailsRef, { focus: "input" }); } // the empty name box
+      return setError(r.error);
+    }
     if (filter) setSaved(true);
     router.push(`?f=${r.id}`, { scroll: false });
   });
@@ -80,7 +85,7 @@ export default function GradeFlipFilters({ opts, eras, filter = null, creating =
         <Quick label="Profit at least" options={PROFITS} value={profit} set={setProfit} fmt={(o) => `$${o}`} />
         <Quick label={`If it comes back a ${gradeLabel(t.grader, t.next)}`} options={RISKS} value={safe} set={setSafe} fmt={(o) => (o === "1" ? "Must still pay" : "Show all")} />
       </div>
-      <div className="gf-filters gf-details" hidden={!more}>
+      <div className="gf-filters gf-details" hidden={!more} ref={detailsRef}>
         {filter && nameField}
         <label className="gr-field">
           <span className="small muted">Grade</span>
@@ -140,7 +145,7 @@ export default function GradeFlipFilters({ opts, eras, filter = null, creating =
         <button type="submit" className="btn primary">Find cards</button>
         {creating && <button type="button" className="btn" disabled={pending} onClick={save}>{pending ? "Saving..." : "Save filter"}</button>}
         {filter && <button type="button" className="btn" disabled={pending} onClick={save}>{pending ? "Saving..." : saved ? "Saved" : "Save changes"}</button>}
-        <button type="button" className="link-btn small" aria-expanded={more} onClick={() => setMore(!more)}>{more ? "Fewer options" : "More options"}</button>
+        <button type="button" className="link-btn small" aria-expanded={more} onClick={() => { if (!more) bringIntoView(detailsRef, { block: "start" }); setMore(!more); }}>{more ? "Fewer options" : "More options"}</button>
         {filter && (confirming ? (
           <span className="small gf-delete">
             Delete this filter?{" "}

@@ -106,7 +106,8 @@ export default async function ProfilePage({ searchParams }) {
         ),
         settings: (
           <ul className="prof-links">
-            {SETTINGS.map(([href, icon, label, note]) => (
+            {/* Text alerts only where the plan has them (Settings has no #phone section otherwise). */}
+            {SETTINGS.filter(([href]) => href !== "/app/account#phone" || user.plan.watchAlertChannels.includes("sms")).map(([href, icon, label, note]) => (
               <li key={href}><Link href={href}><span aria-hidden="true">{icon}</span><span><b>{label}</b><span className="small muted">{note}</span></span><span aria-hidden="true">›</span></Link></li>
             ))}
             <li><Link href="/app/account#delete" className="prof-danger"><span aria-hidden="true">⚠️</span><span><b>Delete account</b><span className="small muted">Remove your account and everything in it</span></span><span aria-hidden="true">›</span></Link></li>

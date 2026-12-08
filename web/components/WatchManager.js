@@ -1,7 +1,9 @@
 "use client";
 
 import CardRequest from "@/components/CardRequest";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useToast } from "@/components/Toast";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Sparkline from "@/components/Sparkline";
@@ -136,7 +138,12 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
   const [advanced, setAdvanced] = useState(Boolean(pick)); // the full form (printing, condition, percent...) instead of the 3 choices
   const [errors, setErrors] = useState({});
   const [editing, setEditing] = useState(null);
-  const [message, setMessage] = useState(null);
+  // Confirmations show as a toast on screen (not at the top of the page, far from the alert that was changed).
+  const [toast, show] = useToast();
+  const pickedRef = useRef(null);
+  const choose = (p) => { setPicked(p); bringIntoView(pickedRef, { block: "start" }); }; // the results give way to its form
+  useEffect(() => { if (editing) bringIntoView(document.querySelector(`[data-watch-edit="${editing}"]`)); }, [editing]);
+  const setOptions = (on) => { setAdvanced(on); bringIntoView(pickedRef, { block: "start" }); };
   const [pending, startTransition] = useTransition();
 
   const limit = plan.maxPriceWatches;
@@ -159,8 +166,8 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
       const res = await addWatch(picked.id, input);
       if (!res.ok) return setErrors(res.errors || {});
       setErrors({});
-      setMessage({ kind: "good", text: input.mode === "high" || input.mode === "low" ? `Alert added. We'll tell you each time it hits a new ${input.mode}.`
-        : res.alreadyBelow ? "Alert added. The price is already past your target today, so you'll hear from us on the next check." : "Alert added. We'll tell you when the price reaches your target." });
+      show(input.mode === "high" || input.mode === "low" ? `Alert added. We'll tell you each time it hits a new ${input.mode}.`
+        : res.alreadyBelow ? "Alert added. The price is already past your target today, so you'll hear from us on the next check." : "Alert added. We'll tell you when the price reaches your target.");
       setPicked(null); setResults(null); setQuery(""); setAdvanced(false);
       router.refresh();
     });
@@ -171,18 +178,22 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
       const res = await editWatch(id, input);
       if (!res.ok) return setErrors(res.errors || {});
       setErrors({}); setEditing(null);
-      setMessage({ kind: "good", text: "Alert updated." });
+      show("Alert updated.");
       router.refresh();
     });
   }
 
   function act(fn, id, text) {
-    startTransition(async () => { await fn(id); setMessage({ kind: "good", text }); router.refresh(); });
+    startTransition(async () => {
+      const r = await fn(id);
+      if (r?.ok === false) return show(r.error || "That didn't work. Please try again.", null, "bad");
+      show(text); router.refresh();
+    });
   }
 
   return (
     <>
-      {message && <div className={`notice ${message.kind}`}>{message.text}</div>}
+      {toast}
 
       <div className="watch-top">
         <div className="panel watch-add">
@@ -209,7 +220,7 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
                 <div style={{ display: "grid", gap: 8, marginTop: 14 }} data-tour="alert-results">
                   {results.map((p) => (
                     <button key={p.id} type="button" className="deal" style={{ display: "flex", gap: 12, alignItems: "center", cursor: "pointer", font: "inherit", color: "inherit" }}
-                      onClick={() => setPicked(p)}>
+                      onClick={() => choose(p)}>
                       <ProductThumb product={p} size={44} />
                       <span style={{ textAlign: "left" }}>
                         <b>{p.name}</b>
@@ -220,7 +231,7 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
                 </div>
               )}
               {picked && (
-                <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+                <div ref={pickedRef} style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
                   <div style={{ display: "flex", gap: 14, alignItems: "center", marginBottom: 16, flexWrap: "wrap" }}>
                     <ProductThumb product={picked} size={72} />
                     <div style={{ flex: 1, minWidth: 180 }}>
@@ -233,11 +244,11 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
                   {advanced ? (
                     <>
                       <WatchForm key={picked.id} product={picked} onSubmit={create} submitLabel="Add alert" pending={pending} errors={errors} listingAlerts={plan.ebayListingAlerts !== false} />
-                      <button type="button" className="link-btn small" style={{ marginTop: 10 }} onClick={() => setAdvanced(false)}>Fewer options</button>
+                      <button type="button" className="link-btn small" style={{ marginTop: 10 }} onClick={() => setOptions(false)}>Fewer options</button>
                     </>
                   ) : (
                     <AlertSheet key={picked.id} product={picked} plan={plan} owned={Boolean(owned[picked.id])} pending={pending}
-                      error={errors._ || errors.targetPrice || errors.printing || null} onCreate={create} onMore={() => setAdvanced(true)} />
+                      error={errors._ || errors.targetPrice || errors.printing || null} onCreate={create} onMore={() => setOptions(true)} />
                   )}
                 </div>
               )}
@@ -312,7 +323,7 @@ export default function WatchManager({ watches, products, plan, isDemo, owned = 
                   </button>
                 </div>
                 {editing === w.id && products[w.productId] && (
-                  <div style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
+                  <div data-watch-edit={w.id} style={{ marginTop: 16, borderTop: "1px solid var(--border)", paddingTop: 16 }}>
                     <WatchForm product={products[w.productId]} initial={w} onSubmit={(input) => save(w.id, input)} submitLabel="Save changes" pending={pending} errors={errors} listingAlerts={plan.ebayListingAlerts !== false} />
                   </div>
                 )}

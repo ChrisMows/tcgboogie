@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { saveSignature } from "@/app/app/profile/actions";
 import CardThumb from "@/components/CardThumb";
 import SignatureShowcase from "@/components/SignatureShowcase";
@@ -19,6 +20,8 @@ export default function SignatureCards({ picks, choices }) {
   const router = useRouter();
   const [picking, setPicking] = useState(null); // the slot being filled (index), or null
   const [error, setError] = useState(null);
+  const errRef = useRef(null);
+  useEffect(() => { if (error) bringIntoView(errRef); }, [error]); // the note sits above the big cards: bring it up
   const [pending, start] = useTransition();
   const ids = picks.map((p) => p.id);
 
@@ -44,7 +47,7 @@ export default function SignatureCards({ picks, choices }) {
         </div>
         {picks.length > 0 && picks.length < MAX && <button type="button" className="btn sm" onClick={() => setPicking(picks.length)} disabled={pending}>+ Add</button>}
       </div>
-      {error && <div className="notice warn">{error}</div>}
+      {error && <div className="notice warn" ref={errRef}>{error}</div>}
       {picks.length > 0 ? (
         <SignatureShowcase items={picks} renderActions={(it, i) => (
           <span className="sig-actions">

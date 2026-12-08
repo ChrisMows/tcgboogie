@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { ERA_COLORS, ERA_NAMES, eraOf, eraSlug, setCategory, setLabel } from "@/lib/sets";
 
 // Every set, one game and one era at a time (/sets and Collection → Sets):
@@ -46,6 +47,9 @@ export default function SetBrowser({ sets, openEra = null, hrefBase = "/app/coll
   const startGame = ERA_GAME[openEra] || (openEra ? "pokemon" : null);
   const [game, setGame] = useState(startGame || "pokemon");
   const [era, setEra] = useState(openEra && !ERA_GAME[openEra] ? openEra : null); // a slug, or null = the newest
+  const mainRef = useRef(null);
+  // Picking an era in the side list while scrolled down: start the new era's sets at their top.
+  const toMain = () => { if (mainRef.current && mainRef.current.getBoundingClientRect().top < 0) bringIntoView(mainRef, { block: "start" }); };
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("newest");
   const [older, setOlder] = useState(false);
@@ -164,7 +168,7 @@ export default function SetBrowser({ sets, openEra = null, hrefBase = "/app/coll
             <ul>
               {sideEras.map(([g, l]) => (
                 <li key={g}>
-                  <button type="button" className={current?.[0] === g ? "on" : ""} aria-current={current?.[0] === g ? "true" : undefined} onClick={() => setEra(eraSlug(g))}>
+                  <button type="button" className={current?.[0] === g ? "on" : ""} aria-current={current?.[0] === g ? "true" : undefined} onClick={() => { setEra(eraSlug(g)); toMain(); }}>
                     <span>{g}</span><span className="sb-count">{l.length}</span>
                   </button>
                 </li>
@@ -183,7 +187,7 @@ export default function SetBrowser({ sets, openEra = null, hrefBase = "/app/coll
           </aside>
         )}
 
-        <div className="sb-main">
+        <div className="sb-main" ref={mainRef}>
           <div className="sb-head">
             <h2>{found ? `Results for “${q.trim()}”` : current?.[0] || "Sets"}</h2>
             <span className="sb-count">{list.length} {list.length === 1 ? "set" : "sets"}</span>

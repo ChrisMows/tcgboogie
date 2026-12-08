@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 
 // Home's two views, Overview and Performance, as tabs at the top. Switching slides the new view in (a swipe left or
 // right on a phone does too). The collection value sits above Overview; Performance's chart shows it there. Performance
@@ -13,11 +14,14 @@ export default function HomeTabs({ initial = "overview", locked, header, overvie
   const [tab, setTab] = useState(initial);
   const [dir, setDir] = useState(0);
   const touch = useRef(null);
+  const bar = useRef(null);
 
   const go = (next) => {
     if (next === tab) return;
     setDir(tabs.indexOf(next) > tabs.indexOf(tab) ? 1 : -1);
     setTab(next);
+    // Scrolled down when switching: the new view starts at its top, under the tabs, not halfway down.
+    if (bar.current && bar.current.getBoundingClientRect().top < 0) bringIntoView(bar, { block: "start" });
     try {
       const u = new URL(window.location.href);
       if (next === "overview") u.searchParams.delete("view"); else u.searchParams.set("view", next);
@@ -38,7 +42,7 @@ export default function HomeTabs({ initial = "overview", locked, header, overvie
 
   return (
     <>
-      <div className="home-tabs" role="tablist" aria-label="Home views">
+      <div className="home-tabs" ref={bar} role="tablist" aria-label="Home views">
         <button type="button" role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "on" : ""} onClick={() => go("overview")}>Overview</button>
         <button type="button" role="tab" aria-selected={tab === "performance"} className={tab === "performance" ? "on" : ""} onClick={() => go("performance")}>
           Performance{locked && <span className="home-pro">PREMIUM</span>}

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { PHOTO_TIP, runningLow } from "@/lib/quota-tips";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import CardThumb from "@/components/CardThumb";
 import CardRequest from "@/components/CardRequest";
 import PackLoader from "@/components/PackLoader";
@@ -29,6 +30,9 @@ export default function PhotoAppraiser({ allowed, quota = null }) {
   const [pending, start] = useTransition();
   const router = useRouter();
   const listRef = useRef(null);
+  const doneRef = useRef(null);
+  // Added (from the question at the top or the button at the bottom): show what was added, and anything that failed.
+  useEffect(() => { if (done) bringIntoView(doneRef); }, [done]);
 
   const onFile = (file) => {
     if (!file) return;
@@ -115,7 +119,11 @@ export default function PhotoAppraiser({ allowed, quota = null }) {
               {pending ? "Adding…" : matched.length === 1 ? "Add it" : `Add all ${matched.length}`}
             </button>
             {(matched.length > 1 || unsure > 0) && (
-              <button type="button" className="btn" disabled={pending} onClick={() => { setChoice("pick"); setTimeout(() => listRef.current?.scrollIntoView({ block: "start", behavior: "instant" }), 50); }}>
+              <button type="button" className="btn" disabled={pending} onClick={() => {
+                setChoice("pick");
+                // Straight to the first card that needs a version picked (else the top of the list).
+                bringIntoView({ get current() { return listRef.current?.querySelector(".photo-versions") || listRef.current; } }, { block: unsure > 0 ? "nearest" : "start" });
+              }}>
                 {unsure > 0 ? "Check versions first" : "Pick which ones"}
               </button>
             )}
@@ -185,7 +193,7 @@ export default function PhotoAppraiser({ allowed, quota = null }) {
               </button>
             )}
             {done && (
-              <div className="notice good" style={{ marginTop: 12 }}>
+              <div className="notice good" style={{ marginTop: 12 }} ref={doneRef}>
                 Added {done.added} card{done.added === 1 ? "" : "s"}.{done.failed.length ? ` Couldn't add: ${done.failed.join(", ")}.` : ""}{" "}
                 <Link href="/app/collection">Open your collection</Link>
               </div>

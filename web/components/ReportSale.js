@@ -51,7 +51,7 @@ export default function ReportSale({ productId, language }) {
       </div>
       {(result?.needDate || soldOn) && (
         <label className="small report-sale-date">Sold on (the date eBay shows)
-          <input type="date" value={soldOn} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setSoldOn(e.target.value)} required={Boolean(result?.needDate)} />
+          <input type="date" value={soldOn} autoFocus={Boolean(result?.needDate)} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setSoldOn(e.target.value)} required={Boolean(result?.needDate)} />
         </label>
       )}
       {result && <div className={`small ${result.ok ? "good" : "muted"}`} style={{ marginTop: 6 }}>{result.message}</div>}

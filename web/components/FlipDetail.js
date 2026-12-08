@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import CardThumb from "@/components/CardThumb";
 import { gradeLabel } from "@/lib/collection";
 import { EBAY_FEE, EBAY_FEE_NOTE, FLIP_CHECK, FLIP_POINTS, GRADE_TARGETS, GRADING_COMPANIES, GRADING_PRICES_MONTH, THIN_SALES, flipScore, gradingMath, targetName } from "@/lib/grading";
@@ -92,6 +93,7 @@ export default function FlipDetail({ card, start, links }) {
   const [target, setTarget] = useState(start.target);
   const [tier, setTier] = useState(start.tier);
   const [own, setOwn] = useState(null); // the member's own fee per card, instead of a service level
+  const flipBox = useRef(null); // "Your flip": where a grader picked in Compare graders shows its numbers
   const [shipping, setShipping] = useState(start.shipping);
   const [raw, setRaw] = useState(card.raw); // what they'd pay: starts at TCGplayer's Near Mint market price
   const [feePercent, setFeePercent] = useState(Math.round(EBAY_FEE.rate * 10000) / 100); // eBay's rate, or the member's own
@@ -160,7 +162,7 @@ export default function FlipDetail({ card, start, links }) {
         </div>
       </section>
 
-      <section className="panel fd-flip">
+      <section className="panel fd-flip" ref={flipBox}>
         <h2>Your flip</h2>
         <p className="muted fd-flip-sub">Estimate your grading outcome</p>
         <div className="fd-controls">
@@ -252,7 +254,7 @@ export default function FlipDetail({ card, start, links }) {
             <tbody>
               {rows.map(({ id, m: r, flip: f }) => (
                 <tr key={id} className={id === target ? "on" : ""}>
-                  <td><button type="button" className="link-btn" onClick={() => pick(id)} aria-pressed={id === target}>{targetName(id)}</button></td>
+                  <td><button type="button" className="link-btn" onClick={() => { pick(id); bringIntoView(flipBox, { block: "start" }); }} aria-pressed={id === target}>{targetName(id)}</button></td>
                   {r ? (
                     <>
                       <td>{r.tier.name} {fee(r.tier.fee)}<div className="small muted">{r.tier.days ? `~${r.tier.days} days` : "Turnaround not published"}{r.tier.min ? ` · ${r.tier.min}-card minimum` : ""}</div></td>

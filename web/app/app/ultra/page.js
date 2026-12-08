@@ -26,7 +26,6 @@ export default async function Ultra({ searchParams }) {
   return (
     <div className="premium-page">
       {sp?.from === "grading-finder" && <div className="notice accent-note">Grade &amp; Flip is part of Ultra.</div>}
-      {sp?.billing === "declined" && <div className="notice bad">Your card didn&apos;t go through, so nothing changed. Update it under <Link href="/app/account#billing">Billing</Link> and try again.</div>}
 
       <div className="panel premium-card">
         <div className="premium-head">
@@ -67,6 +66,8 @@ export default async function Ultra({ searchParams }) {
           ) : subscribed ? (
             <form action={changePlanAction} className="premium-form" id="enroll">
               <input type="hidden" name="plan" value="ultra" />
+              {/* Inside #enroll, where the page lands after a declined card. */}
+              {sp?.billing === "declined" && <div className="notice bad">Your card didn&apos;t go through, so nothing changed. Update it under <Link href="/app/account#billing">Billing</Link> and try again.</div>}
               {sp?.agree === "missing" && <div className="notice bad">Tick the box to continue.</div>}
               <label className="premium-agree">
                 <input type="checkbox" name="agree" required />

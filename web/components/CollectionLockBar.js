@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { lockNowAction, unlockCollectionAction } from "@/app/app/collection/lock-actions";
 import { ForgotPin, PinError } from "@/components/ForgotPin";
+import LockDialog from "@/components/LockDialog";
 import PinPad from "@/components/PinPad";
-import { UNLOCK_EVENT } from "@/lib/collection-lock-text";
+import { UNLOCKED_EVENT, UNLOCK_EVENT } from "@/lib/collection-lock-text";
 
 const time = (ms) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
@@ -24,25 +25,24 @@ export default function CollectionLockBar({ enabled, locked, until }) {
   const input = useRef(null);
   const bar = useRef(null);
 
-  // "Unlock" pressed anywhere (a toast, a form error): open the PIN box and bring it into view.
+  // "Unlock" pressed anywhere (a toast, a form error, the padlock): the keypad pops up over the page, right there.
   useEffect(() => {
     const show = (e) => {
       e?.preventDefault?.(); // handled here (openUnlock otherwise goes to the collection page)
       setOpen(true);
-      bar.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => input.current?.focus(), 250);
     };
     window.addEventListener(UNLOCK_EVENT, show);
     if (new URLSearchParams(window.location.search).has("unlock")) setOpen(true);
     return () => window.removeEventListener(UNLOCK_EVENT, show);
   }, []);
 
-  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+  useEffect(() => { if (open) setTimeout(() => input.current?.focus(), 0); }, [open]);
+  const close = () => { setOpen(false); setPin(""); };
 
   // Unlocked: refresh the page so every button works. A wrong PIN: the dots shake and empty for another go.
   useEffect(() => {
     if (state?.ok || state?.error) setPin(""); // never left filled in for next time
-    if (state?.ok) { setOpen(false); router.refresh(); }
+    if (state?.ok) { setOpen(false); window.dispatchEvent(new Event(UNLOCKED_EVENT)); router.refresh(); }
   }, [state, router]);
 
   // The 4th digit checks the PIN straight away.
@@ -99,19 +99,22 @@ export default function CollectionLockBar({ enabled, locked, until }) {
         <span>🔒 <b>Collection locked.</b> <span className="muted">You can look, but not add, edit or remove.</span></span>
         {!open && <button type="button" className="btn sm primary" onClick={() => setOpen(true)}>Unlock</button>}
       </div>
-      {open && (<>
-        <div className="lock-pin-form">
-          <div className="small muted">{unlocking ? "Checking…" : "Enter your PIN"}</div>
-          <PinPad ref={input} value={pin} onChange={setPin} onComplete={check} disabled={unlocking} label="Your PIN" shake={Boolean(state?.error) && !pin} />
-          <button type="button" className="btn sm ghost" onClick={() => { setOpen(false); setPin(""); }}>Cancel</button>
-        </div>
-        {/* Outside the PIN form: Forgot PIN is a form of its own. */}
-        <PinError state={state} />
-        <div className="lock-bar-foot">
-          <span className="hint">Stays unlocked for an hour, or until you close the browser.</span>
-          {!state?.forgot && <ForgotPin />}
-        </div>
-      </>)}
+      {open && (
+        <LockDialog onClose={close} label="Unlock your collection" busy={unlocking}>
+          <div className="lock-pin-form">
+            <h2>🔒 Unlock your collection</h2>
+            <div className="small muted">{unlocking ? "Checking…" : "Enter your PIN"}</div>
+            <PinPad ref={input} value={pin} onChange={setPin} onComplete={check} disabled={unlocking} label="Your PIN" shake={Boolean(state?.error) && !pin} />
+          </div>
+          {/* Outside the PIN form: Forgot PIN is a form of its own. */}
+          <PinError state={state} />
+          <div className="lock-bar-foot">
+            <span className="hint">Stays unlocked for an hour, or until you close the browser.</span>
+            {!state?.forgot && <ForgotPin />}
+          </div>
+          <button type="button" className="btn sm ghost lock-dialog-cancel" disabled={unlocking} onClick={close}>Cancel</button>
+        </LockDialog>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { revealCard } from "@/lib/reveal";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { PHOTO_TIP, runningLow } from "@/lib/quota-tips";
 import CardRequest from "@/components/CardRequest";
 import { SuggestIdea } from "@/components/IdeaBox";
@@ -37,6 +38,7 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   // Search results don't carry graded sales: show the form at once, then fill in the card's full details.
   const pick = (p) => {
     setPicked({ ...p, detailsLoading: p.type === "card" });
+    bringIntoView(pickedRef, { block: "start" }); // the results give way to its form: start at the top of it
     if (p.type !== "card") return;
     productDetails(p.id, p.language).then((full) => {
       setPicked((cur) => (cur?.id === p.id ? { ...cur, ...(full || {}), detailsLoading: false } : cur));
@@ -54,6 +56,12 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   const [reading, setReading] = useState(false);
   const fileRef = useRef(null);
   const inputRef = useRef(null);
+  const boxRef = useRef(null);
+  const pickedRef = useRef(null);
+  // Opened from "Add cards" (the page loads with it below the total): bring the search box up to the top.
+  useEffect(() => {
+    if (autoFocus) bringIntoView({ current: boxRef.current?.closest(".panel") || boxRef.current }, { block: "start", delay: 150 }); // with its heading
+  }, [autoFocus]);
   // ✕ in the search bar, and after every add: an empty bar, ready for the next card (focused again where there's a
   // keyboard, but not on a phone, where it would pop the keyboard up over the pack opening).
   const clearSearch = (refocus = true) => {
@@ -157,7 +165,7 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   }
 
   return (
-    <div className="add-cards">
+    <div className="add-cards" ref={boxRef}>
       <div className="search-box">
         <span aria-hidden="true">⌕</span>
         <input ref={inputRef} type="text" enterKeyHint="search" value={q} autoFocus={autoFocus} onChange={(e) => { setQ(e.target.value); setPicked(null); }}
@@ -220,7 +228,7 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
       ))}
 
       {picked ? (
-        <div className="picked">
+        <div className="picked" ref={pickedRef}>
           <div className="picked-head">
             <CardThumb item={picked} width={72} />
             <div className="picked-info">

@@ -55,6 +55,7 @@ const BILLING_NOTES = {
   "cancelled-renewal": ["good", "Done. Premium stays on until the end of the month you've paid for, and you won't be charged again."],
   "cancelled-trial": ["good", "Done. Your trial is cancelled and you won't be charged. Premium stays on until the trial's last day."],
   renewing: ["good", "Great, your Premium will keep renewing."],
+  moved: ["good", "Done. You're on Premium now."],
   slow: ["warn", "Too many tries in a short time. Please wait a few minutes."],
   off: ["warn", "Card payments aren't available right now."],
   error: ["bad", "We couldn't reach our payment provider. Please try again in a minute."],
@@ -283,7 +284,7 @@ export default async function Account({ searchParams }) {
             <input type="checkbox" name="emailUpdates" defaultChecked={user.emailUpdates !== false} /> 🆕 Product updates by email
           </label>
           <div className="hint" style={{ marginLeft: 27 }}>A short email when we release new features and fixes. A few times a month at most.</div>
-          <button className="btn primary" style={{ marginTop: 16 }}>Save alert settings</button>
+          <button className="btn primary" id="alerts-save" style={{ marginTop: 16 }}>Save alert settings</button>
           {params?.saved === "alerts" && <span className="small good" style={{ marginLeft: 10 }}>Saved.</span>}
         </div>
       </form>
@@ -303,15 +304,15 @@ export default async function Account({ searchParams }) {
             <form action={verifyPhoneCode} className="row" style={{ maxWidth: 420, alignItems: "flex-end" }}>
               <div>
                 <label className="field" htmlFor="code">Enter the 6-digit code we texted you</label>
-                <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" required />
+                <input id="code" name="code" autoFocus={params?.sms === "sent"} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" required />
               </div>
               <button className="btn primary" style={{ flex: "none" }}>Confirm</button>
             </form>
           ) : (
             <form action={sendPhoneCode} style={{ maxWidth: 460 }}>
-              <label className="field" htmlFor="phone">Mobile number</label>
+              <label className="field" htmlFor="phone-number">Mobile number</label>
               <div className="row">
-                <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="(555) 123-4567" required />
+                <input id="phone-number" name="phone" type="tel" autoComplete="tel" placeholder="(555) 123-4567" required />
                 <button className="btn primary" style={{ flex: "none" }}>Text me a code</button>
               </div>
               <label className="check small" style={{ marginTop: 10, alignItems: "flex-start" }}>
@@ -388,15 +389,6 @@ export default async function Account({ searchParams }) {
         {EBAY_NOTES[params?.ebay] && <div className={`notice ${EBAY_NOTES[params.ebay][0]}`} style={{ marginTop: 10 }}>{EBAY_NOTES[params.ebay][1]}</div>}
       </div>
 
-      {params?.saved === "avatar" && <div className="notice good">Profile picture updated.</div>}
-      {params?.refreshed && (
-        <div className={`notice ${params.refreshed === "failed" ? "warn" : "good"}`}>
-          {params.refreshed === "failed"
-            ? "We couldn't reach Discord just now. Try again in a minute, or disconnect and reconnect Discord."
-            : `Picture refreshed from ${params.refreshed === "google" ? "Google" : "Discord"}.`}
-        </div>
-      )}
-
       <div className="panel" id="profile">
         <h2>Profile</h2>
         <form action={saveName}>
@@ -417,6 +409,15 @@ export default async function Account({ searchParams }) {
           {params?.saved === "noname" && <span className="small" style={{ marginLeft: 10, color: "var(--bad)" }}>Enter a name. Your old one is kept.</span>}
         </form>
         <h3 id="picture" style={{ marginTop: 22 }}>Profile picture</h3>
+        {/* Right under the heading the page jumps to after Use this picture or Refresh. */}
+        {params?.saved === "avatar" && <div className="notice good">Profile picture updated.</div>}
+        {params?.refreshed && (
+          <div className={`notice ${params.refreshed === "failed" ? "warn" : "good"}`}>
+            {params.refreshed === "failed"
+              ? "We couldn't reach Discord just now. Try again in a minute, or disconnect and reconnect Discord."
+              : `Picture refreshed from ${params.refreshed === "google" ? "Google" : "Discord"}.`}
+          </div>
+        )}
         <form action={setAvatar}>
           <div className="avatar-choice" role="radiogroup" aria-label="Profile picture">
             {Object.entries(AVATAR_SOURCES).map(([key, label]) => {
@@ -473,7 +474,8 @@ export default async function Account({ searchParams }) {
           </div>
         )}
         <form action={deleteAccount} className="row" style={{ maxWidth: 440 }}>
-          <input name="confirm" type="text" placeholder="Type DELETE to confirm" aria-label="Type DELETE to confirm" />
+          <input name="confirm" type="text" placeholder="Type DELETE to confirm" aria-label="Type DELETE to confirm" required
+            pattern="\s*[Dd][Ee][Ll][Ee][Tt][Ee]\s*" title="Type DELETE to confirm" autoCapitalize="characters" autoComplete="off" />
           <button className="btn danger" style={{ flex: "none" }}>Delete account</button>
         </form>
       </div>

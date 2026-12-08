@@ -32,7 +32,7 @@ export default async function Login({ searchParams }) {
   const params = await searchParams;
   // Signed in already: a failed "Connect Discord" lands here with an error, so show it on the Account page.
   const next = safeNext(params?.next);
-  if (await getCurrentUser()) redirect(params?.error ? `/app/account?link=failed&reason=${encodeURIComponent(params.error)}` : next);
+  if (await getCurrentUser()) redirect(params?.error ? `/app/account?link=failed&reason=${encodeURIComponent(params.error)}#connections` : next);
   const signup = params?.mode === "signup";
   const open = demoMode || authEnabled;
   const has = (p) => demoMode || enabledProviders.includes(p);

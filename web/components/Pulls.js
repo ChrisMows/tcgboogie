@@ -1,5 +1,7 @@
 "use client";
 
+import LockedErr from "@/components/LockedErr";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
@@ -125,7 +127,7 @@ export function OpeningForm({ opening = null, onDone }) {
         <span>Notes <span className="muted">(optional)</span></span>
         <textarea name="notes" rows={2} maxLength={1000} defaultValue={opening?.notes || ""} placeholder="Where you bought it, who you opened it with…" />
       </label>
-      {state?.error && <p className="notice bad">{state.error}</p>}
+      <LockedErr msg={state?.error} className="notice bad" />
       <div className="pull-form-acts">
         <button className="btn primary" disabled={pending || !title.trim()}>{pending ? "Saving…" : opening ? "Save changes" : "Next: add your pulls"}</button>
         {onDone && <button type="button" className="btn ghost" onClick={onDone}>Cancel</button>}
@@ -209,7 +211,10 @@ export function PullAdder({ sessionId, isDemo, startOpen = false, sealed = false
   }, [sessionId, sealed]);
   useEffect(() => setShown(PAGE_SIZE), [results, q, everySet]);
 
-  const list = scoped ? filterSet([...set.cards, ...shownPromos], q.trim()) : (results || []).filter((p) => p.type !== "sealed");
+  // "Another promo?" / "Find it in …": with no search typed, the promos lead the list, so the one they're after is on screen.
+  const list = scoped
+    ? (allPromos && !q.trim() ? [...filterSet(shownPromos, ""), ...filterSet(set.cards, "")] : filterSet([...set.cards, ...shownPromos], q.trim()))
+    : (results || []).filter((p) => p.type !== "sealed");
   const setNames = set.sets.map((n) => setLabel(n).name);
   const scopeLabel = setNames.length > 1 ? `${setNames[0]} (and ${setNames.slice(1).join(", ")})` : setNames[0];
 
@@ -328,7 +333,7 @@ export function PulledCards({ cards }) {
   return (
     <>
       {outside.length > 0 && (
-        <div className="pull-collect-bar">
+        <div className={`pull-collect-bar${picking ? " picking" : ""}`}>
           {picking ? (
             <>
               <span className="small">{chosen.length ? `${chosen.length} selected` : "Tick the cards to add to your collection."}</span>
@@ -393,10 +398,12 @@ export function PulledCards({ cards }) {
 /** Share this opening: off by default; on makes a link anyone can open, off stops that link working. */
 export function OpeningShare({ id, url: startUrl }) {
   const [url, setUrl] = useState(startUrl);
+  const [err, setErr] = useState(null);
   const [pending, start] = useTransition();
   const toggle = (on) => start(async () => {
     if (!on && !confirm("Turn sharing off? The link you sent will stop working.")) return;
     const res = await shareOpening(id, on);
+    setErr(res.error || null);
     if (!res.error) setUrl(res.url);
   });
   return (
@@ -408,6 +415,7 @@ export function OpeningShare({ id, url: startUrl }) {
         </div>
         <button type="button" className={`btn sm${url ? "" : " primary"}`} disabled={pending} onClick={() => toggle(!url)}>{url ? "Stop sharing" : "Get a link"}</button>
       </div>
+      {err && <div className="err" role="alert">{err}</div>}
       {url && <ShareLink url={url} title="My pulls on TCG Boogie" label="Link to this opening" />}
     </div>
   );
@@ -431,15 +439,22 @@ export function DeleteOpening({ id, action }) {
  */
 export function PullAdderPanel({ startOpen, ...props }) {
   const [open, setOpen] = useState(startOpen);
+  const box = useRef(null);
+  // Opened: show the search box, cursor in it (where there's a keyboard). Folded with Done adding: land on the panel's
+  // header, just above Your pulls, not wherever the page ends up once the grid of results is gone.
+  const fold = (next) => {
+    setOpen(next);
+    bringIntoView(box, next ? { focus: window.matchMedia?.("(pointer: fine)").matches ? "input" : false } : { block: "start" });
+  };
   return (
-    <section className={`panel pull-add-panel${open ? " open" : ""}`}>
-      <button type="button" className="pull-add-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <section className={`panel pull-add-panel${open ? " open" : ""}`} ref={box}>
+      <button type="button" className="pull-add-toggle" aria-expanded={open} onClick={() => fold(!open)}>
         <h2>Add a card you pulled</h2>
         <span className="pull-add-chev" aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>
       <div hidden={!open}>
-        <PullAdder {...props} startOpen={props.startOpen && open} />
-        <button type="button" className="btn sm pull-add-done" onClick={() => { setOpen(false); }}>Done adding</button>
+        <PullAdder {...props} startOpen={startOpen && open} />
+        <button type="button" className="btn sm pull-add-done" onClick={() => fold(false)}>Done adding</button>
       </div>
     </section>
   );

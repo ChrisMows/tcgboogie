@@ -74,7 +74,7 @@ export async function savePreferences(formData) {
     emailUpdates: formData.get("emailUpdates") === "on",
   });
   revalidatePath("/app", "layout");
-  redirect("/app/account?saved=alerts#alerts");
+  redirect("/app/account?saved=alerts#alerts-save"); // lands on the button, "Saved." beside it
 }
 
 /** The Price alerts page's on/off switches for each alert channel. */
@@ -146,7 +146,7 @@ export async function saveName(formData) {
 export async function deleteAccount(formData) {
   const user = await requireUser();
   if (String(formData.get("confirm") || "").trim().toUpperCase() !== "DELETE") {
-    redirect("/app/account?delete=confirm");
+    redirect("/app/account?delete=confirm#delete");
   }
   // Billing first: cancel any subscription. If that can't be confirmed, keep the account so nobody is charged
   // for an account that no longer exists.
@@ -155,7 +155,7 @@ export async function deleteAccount(formData) {
       await endBillingForDeletion(user);
     } catch (e) {
       await logError("payments", "Account NOT deleted: couldn't end billing", e, {}, user.id);
-      redirect("/app/account?delete=billing");
+      redirect("/app/account?delete=billing#delete");
     }
   }
   await store.deleteUser(user.id);
@@ -195,7 +195,7 @@ export async function changePlanAction(formData) {
     redirect(plan === "ultra" ? "/app/ultra?billing=declined#enroll" : "/app/account?billing=error#plan");
   }
   revalidatePath("/app", "layout");
-  redirect(plan === "ultra" ? "/app/grade-and-flip" : "/app/account#plan");
+  redirect(plan === "ultra" ? "/app/grade-and-flip" : "/app/account?billing=moved#plan"); // "moved" says it worked
 }
 
 /** Manage subscription: Stripe's billing page (card, invoices, cancel). */
@@ -267,25 +267,25 @@ const hashCode = (userId, code) => crypto.createHmac("sha256", process.env.AUTH_
 export async function sendPhoneCode(formData) {
   const user = await requireUser();
   if (!user.plan.watchAlertChannels.includes("sms")) redirect("/app/account?sms=premium#alerts");
-  if (!user.demo && !channelsReady().sms) redirect("/app/account?sms=unavailable#alerts");
-  if (formData.get("consent") !== "on") redirect("/app/account?sms=consent#alerts");
+  if (!user.demo && !channelsReady().sms) redirect("/app/account?sms=unavailable#phone");
+  if (formData.get("consent") !== "on") redirect("/app/account?sms=consent#phone");
   const phone = normalizePhone(formData.get("phone"));
-  if (!phone || !phone.startsWith("+1")) redirect("/app/account?sms=badnumber#alerts"); // US & Canada only
-  if (!await allow("smsCode", user.id)) redirect("/app/account?sms=toomany#alerts");
+  if (!phone || !phone.startsWith("+1")) redirect("/app/account?sms=badnumber#phone"); // US & Canada only
+  if (!await allow("smsCode", user.id)) redirect("/app/account?sms=toomany#phone");
   const pending = await store.getPhoneCode(user.id);
   if (pending.smsCodeExpires && new Date(pending.smsCodeExpires).getTime() - 9 * 60 * 1000 > Date.now()) {
-    redirect("/app/account?sms=wait#alerts"); // one code a minute
+    redirect("/app/account?sms=wait#phone"); // one code a minute
   }
   const code = String(crypto.randomInt(100000, 1000000));
   await store.setPhoneCode(user.id, phone, hashCode(user.id, code), new Date(Date.now() + 10 * 60 * 1000));
-  if (user.demo) redirect(`/app/account?sms=sent&demo=${code}#alerts`);
+  if (user.demo) redirect(`/app/account?sms=sent&demo=${code}#phone`);
   try {
     await sendSms(phone, `Your TCG Boogie code is ${code}. It expires in 10 minutes. Reply STOP to opt out.`);
   } catch (e) {
     await logError("alerts", "Text-message code not sent", e, {}, user.id);
-    redirect("/app/account?sms=failed#alerts");
+    redirect("/app/account?sms=failed#phone");
   }
-  redirect("/app/account?sms=sent#alerts");
+  redirect("/app/account?sms=sent#phone");
 }
 
 /** Step 2: check the code; on success, text alerts switch on. */
@@ -295,17 +295,17 @@ export async function verifyPhoneCode(formData) {
   const pending = await store.getPhoneCode(user.id);
   const valid = pending.smsCodeHash && pending.smsCodeExpires && new Date(pending.smsCodeExpires).getTime() > Date.now()
     && code.length === 6 && crypto.timingSafeEqual(Buffer.from(hashCode(user.id, code)), Buffer.from(pending.smsCodeHash));
-  if (!valid) redirect("/app/account?sms=badcode#alerts");
+  if (!valid) redirect("/app/account?sms=badcode#phone");
   await store.confirmPhone(user.id);
   revalidatePath("/app", "layout");
-  redirect("/app/account?sms=verified#alerts");
+  redirect("/app/account?sms=verified#phone");
 }
 
 export async function removePhone() {
   const user = await requireUser();
   await store.clearPhone(user.id);
   revalidatePath("/app", "layout");
-  redirect("/app/account?sms=removed#alerts");
+  redirect("/app/account?sms=removed#phone");
 }
 
 /** Which profile picture to show: google, discord, or initials. */
@@ -313,7 +313,7 @@ export async function setAvatar(formData) {
   const user = await requireUser();
   await store.setAvatarSource(user.id, String(formData.get("avatar") || ""));
   revalidatePath("/", "layout");
-  redirect("/app/account?saved=avatar");
+  redirect("/app/account?saved=avatar#picture");
 }
 
 /** "Refresh" next to a picture: Discord is fetched directly; Google needs a quick pass through Google's sign-in. */
@@ -347,9 +347,9 @@ export async function connectProvider(provider) {
   if (user.demo) {
     store.demoPrefs().discordConnected = provider === "discord" ? true : store.demoPrefs().discordConnected;
     revalidatePath("/app", "layout");
-    redirect(`/app/account?linked=${provider}`);
+    redirect(`/app/account?linked=${provider}#connections`);
   }
-  if (!enabledProviders.includes(provider) || provider === "email") redirect("/app/account?link=unavailable");
+  if (!enabledProviders.includes(provider) || provider === "email") redirect("/app/account?link=unavailable#connections");
   await setLinkIntent(user.id);
   await signIn(provider, { redirectTo: `/app/account?linked=${provider}` });
 }
@@ -370,13 +370,13 @@ export async function disconnectProvider(provider) {
   if (user.demo) {
     if (provider === "discord") store.demoPrefs().discordConnected = false;
     revalidatePath("/app", "layout");
-    redirect("/app/account?unlinked=discord");
+    redirect("/app/account?unlinked=discord#connections");
   }
   const others = user.providers.filter((p) => p !== provider);
-  if (!others.length) redirect("/app/account?link=last");
+  if (!others.length) redirect("/app/account?link=last#connections");
   await store.unlinkProvider(user.id, provider);
   revalidatePath("/app", "layout");
-  redirect(`/app/account?unlinked=${provider}`);
+  redirect(`/app/account?unlinked=${provider}#connections`);
 }
 
 /** Admins: preview the site as a Free or Premium member. */

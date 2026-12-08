@@ -22,7 +22,8 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; scroll-padding-top: 100px; } /* anchors and scrollIntoView land clear of the sticky header */
+@media (max-width: 600px) { html { scroll-padding-top: 86px; scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom)); } }
 /* Phones never get zoomed in by the site. iPhone Safari zooms into any text box or dropdown under 16px when it's tapped,
    and the zoom stays as you move between pages, so on touch screens every field is 16px. Nothing may run wider than the
    screen either (that also makes phones zoom out or scroll sideways); clip keeps sticky headers working, unlike hidden. */
@@ -797,6 +798,9 @@ a.deal-tile:hover { text-decoration: none; transform: translateY(-3px); border-c
 .sel-new { display: flex; gap: 6px; }
 .sel-new input { flex: 1; min-width: 0; padding: 7px 10px; font-size: 16px; }
 @media (max-width: 600px) { .sel-bar { bottom: calc(78px + env(safe-area-inset-bottom)); } }
+@media (max-width: 600px) { body:has(.side nav.tabbar) .app-toast { bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 75; } } /* above the phone tab bar, not behind it */
+body.coll-selecting .app-toast { bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 75; } /* above the select bar */
+@media (max-width: 600px) { body.coll-selecting .app-toast { bottom: calc(158px + env(safe-area-inset-bottom)); } }
 body.coll-selecting .helper-fab { display: none; }
 .item-list { display: grid; gap: 8px; container-type: inline-size; }
 .item-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 110px 100px auto; gap: 14px; align-items: center; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
@@ -3424,3 +3428,22 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .lock-setup .pin-pad { margin: 6px auto 0; }
 .lock-bar.unlocked { transition: opacity 0.5s; }
 .lock-bar.unlocked.fading { opacity: 0; }
+/* The lock pop-up (components/LockDialog.js): unlock keypad and first-time setup, centred over the page */
+.lock-dialog-backdrop { z-index: 3100; }
+.lock-dialog { max-width: 380px; max-height: calc(100dvh - 32px); overflow-y: auto; }
+.lock-dialog .lock-pin-form { margin-top: 0; flex-direction: column; align-items: center; }
+.lock-dialog .lock-pin-form h2 { font-size: 20px; margin: 0; text-align: center; }
+.lock-dialog .lock-bar-foot { justify-content: center; text-align: center; margin-top: 10px; }
+.lock-dialog .pin-error { margin-top: 8px; text-align: center; }
+.lock-dialog-cancel { display: flex; margin: 12px auto 0; }
+.lock-dialog .lock-setup { margin: 0; max-width: none; }
+.lock-dialog .lock-setup-steps { margin-right: 28px; }
+/* Follow-through: things a tap opens stay fully on screen (lib/bring-into-view.js) */
+.fx-rename { flex-wrap: wrap; }
+.fx-rename .err { flex-basis: 100%; margin: 2px 0 0; }
+@media (max-width: 600px) {
+  .fs-pop { max-height: calc(100dvh - 80px - 75px - 24px - env(safe-area-inset-bottom)); overflow-y: auto; }
+}
+/* Pulls → Select cards: the Add selected bar stays in view while ticking cards further down */
+.pull-collect-bar.picking { position: sticky; top: 98px; z-index: 15; box-shadow: 0 8px 24px #0008; }
+@media (max-width: 600px) { .pull-collect-bar.picking { top: 83px; } }

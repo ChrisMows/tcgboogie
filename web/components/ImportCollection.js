@@ -1,7 +1,9 @@
 "use client";
 
+import LockedErr from "@/components/LockedErr";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import CardThumb from "@/components/CardThumb";
 import { guessColumns, importRows, matchRows } from "@/app/app/collection/import/actions";
 import { FIELDS, readCollectionCsv, rowsFrom } from "@/lib/import-csv";
@@ -62,6 +64,9 @@ export default function ImportCollection() {
   const [stage, setStage] = useState("pick"); // pick -> ready -> matching -> review -> importing -> done
   const [note, setNote] = useState(null);
   const [done, setDone] = useState(null);
+  // A problem note sits at the top, above the column picker and the list: bring it into view when it appears.
+  const noteRef = useRef(null);
+  useEffect(() => { if (note) bringIntoView(noteRef); }, [note]);
 
   const onFile = async (f) => {
     if (!f) return;
@@ -131,7 +136,7 @@ export default function ImportCollection() {
           TCGplayer ID make matches more exact. Up to 1,000 rows.
         </p>
       </div>
-      {note && <div className="notice warn">{note}</div>}
+      <div ref={noteRef}><LockedErr msg={note} className="notice warn" /></div>
 
       {picking === "guessing" && <div className="notice">We don&apos;t recognise this file&apos;s columns yet. Working out which is which…</div>}
       {picking && picking !== "guessing" && file && (

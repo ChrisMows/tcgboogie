@@ -28,7 +28,7 @@ const PinPad = forwardRef(function PinPad({ value, onChange, onComplete, disable
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); }
     else if (e.key === "Backspace") { e.preventDefault(); press("back"); }
-    else if (e.key === "Escape" || e.key === "Delete") { e.preventDefault(); press("clear"); }
+    else if ((e.key === "Escape" || e.key === "Delete") && value) { e.preventDefault(); press("clear"); } // empty: Escape closes the pop-up
   };
 
   return (

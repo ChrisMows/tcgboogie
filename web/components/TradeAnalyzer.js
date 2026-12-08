@@ -2,6 +2,7 @@
 
 import CardRequest from "@/components/CardRequest";
 import { useEffect, useRef, useState } from "react";
+import { bringIntoView } from "@/lib/bring-into-view";
 import CardThumb from "@/components/CardThumb";
 import { productDetails, searchCatalog } from "@/app/app/collection/actions";
 import { CONDITIONS, GRADERS, fitGrade, gradeOption, gradesFor, marketValue, money, nmPrice } from "@/lib/collection";
@@ -81,7 +82,7 @@ function Search({ onPick, isDemo }) {
     <div>
       <div className="search-box small">
         <span aria-hidden="true">⌕</span>
-        <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder={isDemo ? "Try Charizard, Umbreon, 151…" : "Search any card or sealed product"} aria-label="Search cards" />
+        <input type="text" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={isDemo ? "Try Charizard, Umbreon, 151…" : "Search any card or sealed product"} aria-label="Search cards" />
         {searching && <span className="small muted">Searching…</span>}
       </div>
       {error && <div className="hint">{error}</div>}
@@ -116,7 +117,7 @@ function MinePicker({ mine, taken, onPick }) {
     <div>
       <div className="search-box small">
         <span aria-hidden="true">⌕</span>
-        <input type="text" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter your cards" aria-label="Filter your cards" />
+        <input type="text" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter your cards" aria-label="Filter your cards" />
       </div>
       <ul className="results trade-results">
         {list.map((it) => (
@@ -275,6 +276,10 @@ export default function TradeAnalyzer({ mine, isDemo }) {
   const [, cls, label] = score === null ? [] : GRADE_BANDS.find(([min]) => score >= min);
   // Where the balance tips: 50% is even; the marker leans toward the side worth more.
   const lean = out + inn ? (inn / (out + inn)) * 100 : 50;
+  // The grade first appears under both sides (stacked on a phone): bring it into view once both sides have a card.
+  const verdict = useRef(null);
+  const graded = score !== null;
+  useEffect(() => { if (graded) bringIntoView(verdict); }, [graded]);
 
   return (
     <>
@@ -288,7 +293,7 @@ export default function TradeAnalyzer({ mine, isDemo }) {
         <div className="panel trade-verdict muted">Now add what you&apos;d {out > 0 ? "get" : "give"} to grade the trade.</div>
       )}
       {score !== null && (
-        <div className={`panel trade-verdict ${cls}`}>
+        <div className={`panel trade-verdict ${cls}`} ref={verdict}>
           <GradeRing score={score} cls={cls} />
           <div className="trade-verdict-body">
             <div className="trade-verdict-head">

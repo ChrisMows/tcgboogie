@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import CardThumb from "@/components/CardThumb";
 import { DealGrid } from "@/components/DealTile";
+import { bringIntoView } from "@/lib/bring-into-view";
 import { cardOptions, createProfile, deleteProfile, saveProfile, setProfileActive } from "@/app/app/actions";
 import { SuggestIdea } from "@/components/IdeaBox";
 import { enablePush } from "@/lib/push-client";
@@ -375,11 +376,20 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState(prefill ? { kind: "warn", text: `Added ${[prefill.pokemon, prefill.set].filter(Boolean).join(" from ")}. Check it, then Update this filter.` } : null);
   const [pop, setPop] = useState(null); // open pill dropdown
+  const [renameErr, setRenameErr] = useState(null);
+  const showOpen = useRef(false); // a tap opened a filter: bring its top into view once it renders
   const [drawer, setDrawer] = useState(false);
   const [pending, start] = useTransition();
   const barRef = useRef(null);
 
   useEffect(() => setProfiles(initial), [initial]);
+  useEffect(() => {
+    if (!showOpen.current || !openId) return;
+    showOpen.current = false;
+    bringIntoView(document.querySelector(`[data-fx="${openId}"]`), { block: "start" });
+  }, [openId]);
+  // A pill's dropdown hangs below its pill: make sure all of it is on screen (phones show it fixed above the tab bar).
+  useEffect(() => { if (pop) bringIntoView(document.querySelector(`[data-tour="facet-pop-${pop}"]`)); }, [pop]);
   useEffect(() => {
     if (!pop && !drawer) return;
     const close = (e) => { if (pop && barRef.current && !barRef.current.contains(e.target)) setPop(null); };
@@ -404,6 +414,7 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
   function openBox(p) {
     if (p.id === openId) { if (confirmDiscard()) { setOpenId(null); setPop(null); setRenaming(false); } return; }
     if (!confirmDiscard()) return;
+    showOpen.current = true;
     setOpenId(p.id); setDraft(clampToPlan(p.filters, plan)); setErrors({}); setMessage(null); setPop(null); setRenaming(false);
   }
   function update() {
@@ -435,9 +446,9 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
     if (!name) return setRenaming(false);
     start(async () => {
       const res = await saveProfile(selected.id, { ...saved, name });
-      if (!res.ok) return setMessage({ kind: "bad", text: res.errors?.name || "Couldn't rename this filter." });
+      if (!res.ok) return setRenameErr(res.errors?.name || "Couldn't rename this filter."); // shown beside the name box
       setProfiles((ps) => ps.map((p) => (p.id === selected.id ? { ...p, name } : p)));
-      setRenaming(false); setMessage({ kind: "good", text: `Renamed to “${name}”.` });
+      setRenaming(false); setRenameErr(null); setMessage({ kind: "good", text: `Renamed to “${name}”.` });
       router.refresh();
     });
   }
@@ -447,6 +458,7 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
       const res = await createProfile();
       if (!res.ok) return setMessage({ kind: "warn", text: res.error });
       const fresh = { id: res.id, name: `Filter ${profiles.length + 1}`, active: true, filters: clampToPlan({}, plan) };
+      showOpen.current = true;
       setProfiles((ps) => [...ps, fresh]); setOpenId(fresh.id); setDraft(fresh.filters);
       setMessage({ kind: "good", text: "New filter added. Set it up, then Update this filter." });
       router.refresh();
@@ -487,7 +499,7 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
         const applied = activeFacets(f, defaults);
         const results = deals.filter((d) => matches(f, d));
         return (
-          <section key={p.id} className={`fx ${isOpen ? "open" : ""} ${isOpen && dirty ? "dirty" : ""}`}>
+          <section key={p.id} data-fx={p.id} className={`fx ${isOpen ? "open" : ""} ${isOpen && dirty ? "dirty" : ""}`}>
             <div className="fx-head">
               <button type="button" className="fx-toggle" data-tour={i === 0 ? "filter-open" : undefined} aria-expanded={isOpen} onClick={() => openBox(p)}>
                 <span className={`fs-dot ${st}`} aria-hidden="true" />
@@ -499,7 +511,8 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
                   <input value={newName} maxLength={40} autoFocus onChange={(e) => setNewName(e.target.value)} aria-label="Filter name"
                     onKeyDown={(e) => e.key === "Escape" && setRenaming(false)} />
                   <button className="btn sm primary" disabled={pending} aria-label="Save name">✓</button>
-                  <button type="button" className="btn sm ghost" onClick={() => setRenaming(false)} aria-label="Cancel">✕</button>
+                  <button type="button" className="btn sm ghost" onClick={() => { setRenaming(false); setRenameErr(null); }} aria-label="Cancel">✕</button>
+                  {renameErr && <span className="err" role="alert">{renameErr}</span>}
                 </form>
               ) : isOpen ? (
                 <button type="button" className="fx-pencil" title="Rename" aria-label={`Rename ${p.name}`} onClick={() => { setNewName(p.name); setRenaming(true); }}>✎</button>
@@ -519,7 +532,7 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
 
             {isOpen && (
               <div className="fx-body">
-                {hasCards(draft) && <CardGrid f={draft} set={set} cardInfo={cardInfo} cap={plan.maxCardsPerFilter ?? null} onAdd={() => { setPop("cards"); barRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }} />}
+                {hasCards(draft) && <CardGrid f={draft} set={set} cardInfo={cardInfo} cap={plan.maxCardsPerFilter ?? null} onAdd={() => setPop("cards")} />}
                 <div className="fs-bar" ref={barRef}>
                   <div className="fs-bar-head">
                     <span className="small muted">{applied.length ? `${applied.length} filter${applied.length === 1 ? "" : "s"} set` : "No filters set: every deal over your plan's minimums"}</span>
@@ -607,6 +620,7 @@ export default function FilterStudio({ profiles: initial, plan, deals, sample, p
         );
       })}
 
+      {message && !selected && <div className={`notice ${message.kind}`} role="status" style={{ margin: "0 0 10px" }}>{message.text}</div>}
       <button type="button" className="fx-add" data-tour="filter-new" onClick={addFilter} disabled={pending || atLimit}
         title={atLimit ? `${plan.label} includes ${plan.maxProfiles} filter${plan.maxProfiles > 1 ? "s" : ""}` : ""}>
         + New filter{atLimit && !premium ? <> · 🔒 <Link href="/app/premium?from=filters">Premium</Link> for up to {15}</> : null}

@@ -9,8 +9,11 @@ export function useToast() {
   const [msg, setMsg] = useState(null);
   const timer = useRef();
   const show = useCallback((text, action = null, kind = "good") => {
-    // A change turned away by the collection lock: offer the PIN prompt right in the toast.
-    if (text === LOCKED_MESSAGE && !action) action = { label: "🔓 Unlock", onClick: openUnlock };
+    // A change turned away by the collection lock: the PIN keypad pops up, and the toast keeps an Unlock button.
+    if (text === LOCKED_MESSAGE) {
+      openUnlock(true);
+      if (!action) action = { label: "🔓 Unlock", onClick: () => openUnlock() };
+    }
     setMsg({ text, action, kind });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setMsg(null), 4200);
