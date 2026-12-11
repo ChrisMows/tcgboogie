@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { bringIntoView } from "@/lib/bring-into-view";
-import { CONDITIONS, GRADERS, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money } from "@/lib/collection";
+import { CONDITIONS, GRADERS, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money, printingShort } from "@/lib/collection";
 import LockedErr from "@/components/LockedErr";
 
 const Err = LockedErr;
@@ -11,8 +11,9 @@ const MAIN_GRADERS = ["PSA", "CGC", "BGS"]; // as chips; the rest under Other
 
 /**
  * Details for one collection line, simple first (like the deal and alert sheets): own or want, raw or graded, the
+ * printing (when the card comes in more than one, each with its Near Mint price, so a Reverse Holo is easy to find),
  * condition or the grader and grade as chips, a slab's cert number, how many, and what it's worth. Everything else
- * (printing, your own value, binder, what you paid, when, notes) is under More options.
+ * (your own value, binder, what you paid, when, notes) is under More options.
  */
 export default function ItemForm({ product, initial, binders = [], onSubmit, submitLabel = "Add to collection", pending, errors = {}, allowList = true }) {
   const isCard = product.type === "card";
@@ -59,6 +60,22 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
         <div className="seg wide" role="group" aria-label="Raw or graded">
           <button type="button" className={kind === "raw" ? "on" : ""} onClick={() => setKind("raw")}>Raw card</button>
           <button type="button" className={kind === "graded" ? "on" : ""} onClick={() => setKind("graded")}>Graded slab</button>
+        </div>
+      )}
+
+      {isCard && printings.length > 1 && (
+        <div className="if-row">
+          <span className="field">Printing</span>
+          <div className="chips" role="radiogroup" aria-label="Printing">
+            {printings.map((p) => {
+              const nm = product.prices?.[p]?.["Near Mint"]?.market;
+              return (
+                <button key={p} type="button" role="radio" aria-checked={printing === p} className={`chip ${printing === p ? "on" : ""}`} title={p} onClick={() => setPrinting(p)}>
+                  {printingShort(p)}{nm != null ? <span className="chip-price"> {money(nm)}</span> : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -120,19 +137,13 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
           : <span className="muted">{kind === "graded" ? `No recent ${grader} ${grade} sales to value it from. You can set your own value under More options.` : "No current price for this one yet. You can set your own value under More options."}</span>}
       </div>
 
-      <button type="button" className="link-btn if-more-btn" aria-expanded={more || Boolean(moreErrors)} onClick={() => setMore(!more)}>
-        {more ? "− Fewer options" : owned ? "+ More options (printing, your own value, binder, price paid, notes)" : "+ More options (printing)"}
-      </button>
-      {(more || moreErrors) && (
+      {owned && (
+        <button type="button" className="link-btn if-more-btn" aria-expanded={more || Boolean(moreErrors)} onClick={() => setMore(!more)}>
+          {more ? "− Fewer options" : "+ More options (your own value, binder, price paid, notes)"}
+        </button>
+      )}
+      {owned && (more || moreErrors) && (
         <div className="form-grid if-more">
-          {isCard && printings.length > 1 && (
-            <div>
-              <label className="field" htmlFor="if-printing">Printing</label>
-              <select id="if-printing" value={printing || ""} onChange={(e) => setPrinting(e.target.value)}>
-                {printings.map((p) => <option key={p}>{p}</option>)}
-              </select>
-            </div>
-          )}
           {owned && (
             <div>
               <label className="field" htmlFor="if-own">Your own value per copy</label>

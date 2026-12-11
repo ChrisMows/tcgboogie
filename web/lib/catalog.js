@@ -84,6 +84,9 @@ for (const set of SAMPLE_SETS) {
 SAMPLE.push(
   { id: "84186", type: "card", name: "Charizard", setName: "Skyridge", setId: "skyridge", number: "146/144", image: img("84186"),
     prices: { Holofoil: conds(1850, 1600) }, graded: sampleGraded(1850), history: series(1850, 0.02, 90, 3) },
+  // A card in two printings whose Reverse Holo (set stamp on the art) is worth far more than the Normal one.
+  { id: "84432", type: "card", name: "Corphish", setName: "EX Deoxys", setId: "ex-deoxys", number: "57/107", image: img("84432"),
+    prices: { Normal: conds(0.75, 0.1), "Reverse Holofoil": conds(31.06, 24.99) }, graded: sampleGraded(31.06), history: series(0.75, 0.05, 90, 6) },
   { id: "demo-151-bundle", type: "sealed", name: "Scarlet & Violet 151 Booster Bundle", setName: "Scarlet & Violet 151", setId: "sv-151",
     number: null, image: null, prices: { market: 61.5, low: 54.99 }, graded: {}, history: series(61.5, 0.05, 90, 4) },
   { id: "demo-evs-etb", type: "sealed", name: "Evolving Skies Elite Trainer Box", setName: "Evolving Skies", setId: "evolving-skies",

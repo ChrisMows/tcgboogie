@@ -115,6 +115,26 @@ export function itemLabel(item) {
   return [item.printing, COND_SHORT[item.condition] || item.condition].filter(Boolean).join(" · ");
 }
 
+/** A printing's name on a small button: "Reverse Holofoil" -> "Reverse Holo", "1st Edition Holofoil" -> "1st Ed. Holo". */
+export const printingShort = (p) => String(p || "").replace(/Holofoil/g, "Holo").replace(/1st Edition/g, "1st Ed.");
+
+// Printing words in a search ("corphish reverse", "pikachu rev holo", "eevee rh"): they pick the printing to show, and
+// aren't searched as part of the card's name. (Not "1st edition": that's in some sealed products' names.)
+const PRINTING_WORDS = [
+  [/\b(reverse|rev\.?)(\s*(holo|holofoil|foil))?\b|\brh\b/i, "Reverse Holofoil"],
+];
+/** The search without its printing words, and which printing they asked for (a name, or null). */
+export function printingInSearch(q) {
+  let text = String(q || "");
+  let want = null;
+  for (const [re, name] of PRINTING_WORDS) {
+    if (re.test(text)) { want = want || name; text = text.replace(new RegExp(re.source, "gi"), " "); }
+  }
+  return { text: text.replace(/\s+/g, " ").trim(), want };
+}
+/** Of a card's printings, the one a search asked for, or null when it doesn't come in that one. */
+export const pickPrinting = (printings, want) => (want && printings.includes(want) ? want : null);
+
 /** Market value of one copy, from a product's price table. null when there's no reliable price. */
 /**
  * The printing to price a copy or alert by. A copy saved with no printing (added before the card had prices, seen

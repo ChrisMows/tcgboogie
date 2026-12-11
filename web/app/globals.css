@@ -679,6 +679,13 @@ a.deal-tile:hover { text-decoration: none; transform: translateY(-3px); border-c
 .result-tile .result-price { margin-top: auto; padding-top: 4px; }
 .result-tile > .btn { width: 100%; justify-content: center; }
 .result-more { margin-top: 12px; }
+/* A card's printings on its search tile (Normal $0.75 / Reverse Holo $31.06): the one picked sets the price and + Add */
+.result-printings { display: flex; flex-wrap: wrap; gap: 4px; }
+.result-printings .chip { font-size: 12px; padding: 3px 8px; line-height: 1.3; }
+.result-printing-tag { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 700;
+  padding: 2px 8px; border-radius: 999px; background: linear-gradient(90deg, #8ad4ff, #d9a6ff, #ffd98a); color: #111; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+.chip-price { font-weight: 700; color: var(--text); }
+.chip.on .chip-price { color: inherit; }
 @media (max-width: 560px) { .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .result-tile { padding: 8px; } }
 .picked { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
 .picked-head { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }

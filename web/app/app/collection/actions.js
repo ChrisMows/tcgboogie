@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { appraisePhoto, appraiserReady } from "@/lib/appraise";
 import { catalogLive, getProduct, liveLookupCount } from "@/lib/catalog";
 import { importListingSale, searchWithRequests, submitRequest } from "@/lib/card-requests";
-import { canGrade, marketValue, nmPrice, validateItem } from "@/lib/collection";
+import { canGrade, marketValue, nmPrice, printingInSearch, validateItem } from "@/lib/collection";
 import { discordAdmins } from "@/lib/admin-alerts";
 import { logError } from "@/lib/log";
 import { useQuota } from "@/lib/quota";
@@ -56,7 +56,9 @@ export async function searchCatalog(query) {
       const p = await getProduct(id);
       return p ? { ok: true, results: [slim(p)] } : { ok: false, error: catalogLive() ? "We couldn't find that TCGplayer product." : "Our live card catalog isn't connected yet, so only sample cards can be added right now. Every TCGplayer card will work once it's switched on." };
     }
-    const results = (await searchWithRequests(query)).map(slim);
+    // "corphish reverse": the printing words only pick which printing the results show (components/AddCards.js).
+    const { text } = printingInSearch(query);
+    const results = (await searchWithRequests(text.length >= 2 ? text : query)).map(slim);
     if (results.length) return { ok: true, results };
     return {
       ok: false,
@@ -185,13 +187,14 @@ export async function addItem(productId, input) {
 }
 
 /** One tap: add a copy as raw Near Mint (or sealed), the most common case. Used by set grids and card pages. */
-export async function quickAdd(productId, list = "owned") {
+/** One copy: Near Mint, of the card's main printing unless printing names another (a Reverse Holo from search). */
+export async function quickAdd(productId, list = "owned", printing = null) {
   const user = await requireUser(); // before any price lookup, so signed-out callers can't spend credits
   if (await collectionLocked(user.id)) return lockedResult();
   const { product, busy } = await productToSave(productId);
   if (busy) return { ok: false, error: BUSY };
   if (!product) return { ok: false, error: "That product is no longer available." };
-  const res = await addItem(productId, { list, kind: product.type === "sealed" ? "sealed" : "raw", condition: "Near Mint", quantity: 1 });
+  const res = await addItem(productId, { list, kind: product.type === "sealed" ? "sealed" : "raw", condition: "Near Mint", quantity: 1, ...(printing ? { printing: String(printing) } : {}) });
   return res.ok ? res : { ok: false, error: Object.values(res.errors || {})[0] };
 }
 

@@ -15,9 +15,14 @@ import { useToast } from "@/components/Toast";
 import { addItem, cardFromLink, productDetails, quickAdd, searchByPhoto, searchCatalog } from "@/app/app/collection/actions";
 import { MIN_SEARCH, narrowResults } from "@/lib/search-narrow";
 import { reportSaleAction } from "@/app/app/cards/[id]/actions";
-import { money, nmPrice } from "@/lib/collection";
+import { money, nmPrice, pickPrinting, printingInSearch, printingShort } from "@/lib/collection";
 
-/** Search-as-you-type to add cards and sealed products. Quick "+" adds a Near Mint copy; picking a result opens details. */
+/**
+ * Search-as-you-type to add cards and sealed products. Quick "+" adds a Near Mint copy; picking a result opens details.
+ * A card that comes in more than one printing shows each on its tile with its price (Normal $0.75 / Reverse Holo
+ * $31.06): the one tapped sets the tile's price, what + Add adds, and the form's printing. "corphish reverse" starts the
+ * tiles on the Reverse Holo.
+ */
 const PAGE = 8; // search results per page (big pictures, so you can tell versions apart)
 
 // An eBay listing or TCGplayer product link in the search bar, with or without words around it (the eBay app's share text).
@@ -37,8 +42,8 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   const [photoLeft, setPhotoLeft] = useState(photoQuota?.limit == null ? null : photoQuota.left);
   const photoOut = photoLeft === 0;
   // Search results don't carry graded sales: show the form at once, then fill in the card's full details.
-  const pick = (p) => {
-    setPicked({ ...p, detailsLoading: p.type === "card" });
+  const pick = (p, printing = null) => {
+    setPicked({ ...p, detailsLoading: p.type === "card", printing });
     bringIntoView(pickedRef, { block: "start" }); // the results give way to its form: start at the top of it
     if (p.type !== "card") return;
     productDetails(p.id, p.language).then((full) => {
@@ -50,6 +55,15 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   const [linkNote, setLinkNote] = useState(null);
   const [soldOn, setSoldOn] = useState("");
   const [counts, setCounts] = useState(owned);
+  // The printing tapped on each card's tile, by card ID (else the one the search asked for, else the card's main one).
+  const [tilePrinting, setTilePrinting] = useState({});
+  const wanted = printingInSearch(q).want;
+  const printingOf = (p) => {
+    const printings = p.type === "card" ? Object.keys(p.prices || {}) : [];
+    if (printings.length < 2) return null;
+    const tapped = tilePrinting[p.id];
+    return printings.includes(tapped) ? tapped : pickPrinting(printings, wanted) || printings[0];
+  };
   const [searching, setSearching] = useState(false);
   const [shown, setShown] = useState(PAGE); // results show a page at a time, with big pictures
   // Search by picture: the photo's preview, what we read but couldn't find, and whether it's being read.
@@ -66,7 +80,7 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   // ✕ in the search bar, and after every add: an empty bar, ready for the next card (focused again where there's a
   // keyboard, but not on a phone, where it would pop the keyboard up over the pack opening).
   const clearSearch = (refocus = true) => {
-    setQ(""); setResults(null); setError(null); setShown(PAGE); setLinkNote(null);
+    setQ(""); setResults(null); setError(null); setShown(PAGE); setLinkNote(null); setTilePrinting({});
     if (refocus && window.matchMedia?.("(pointer: fine)").matches) inputRef.current?.focus();
   };
   const [pending, start] = useTransition();
@@ -144,13 +158,14 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
   }
 
   function quick(p) {
+    const printing = printingOf(p);
     start(async () => {
-      const res = await quickAdd(p.id);
+      const res = await quickAdd(p.id, "owned", printing);
       if (!res.ok) return show(res.error, null, "bad");
       revealCard(res.reveal);
       setCounts((c) => ({ ...c, [p.id]: (c[p.id] || 0) + 1 }));
       clearSearch();
-      show(`Added ${p.name.replace(/\s*\(.*\)$/, "")}${p.type === "card" ? " (Near Mint)" : ""}`, { href: `/app/cards/${p.id}`, label: "Open card" });
+      show(`Added ${p.name.replace(/\s*\(.*\)$/, "")}${p.type === "card" ? ` (${printing && printing !== Object.keys(p.prices || {})[0] ? `${printingShort(printing)}, ` : ""}Near Mint)` : ""}`, { href: `/app/cards/${p.id}`, label: "Open card" });
       router.refresh();
     });
   }
@@ -244,19 +259,25 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
             </div>
             <button type="button" className="btn ghost sm" onClick={() => setPicked(null)}>← Back to results</button>
           </div>
-          <ItemForm key={picked.id} product={picked} binders={binders} onSubmit={submit} pending={pending} errors={errors} />
+          <ItemForm key={`${picked.id}:${picked.printing || ""}`} product={picked} initial={picked.printing ? { printing: picked.printing } : undefined}
+            binders={binders} onSubmit={submit} pending={pending} errors={errors} />
         </div>
       ) : results && results.length > 0 && (
         <>
           <ul className="result-grid">
-            {results.slice(0, shown).map((p) => {
-              const price = p.type === "sealed" ? p.prices?.market : nmPrice(p);
+            {(wanted ? [...results].sort((a, b) => Boolean(pickPrinting(Object.keys(b.prices || {}), wanted)) - Boolean(pickPrinting(Object.keys(a.prices || {}), wanted))) : results)
+              .slice(0, shown).map((p) => {
+              const printings = p.type === "card" ? Object.keys(p.prices || {}) : [];
+              const printing = printingOf(p);
+              const main = printing === null || printing === printings[0];
+              const price = p.type === "sealed" ? p.prices?.market : printing ? p.prices?.[printing]?.["Near Mint"]?.market ?? null : nmPrice(p);
               return (
                 <li key={`${p.id}:${p.language || "english"}`} className="result-tile">
-                  <button type="button" className="result-tile-main" onClick={() => { setErrors({}); pick(p); }} title="Choose condition, grade and more">
+                  <button type="button" className="result-tile-main" onClick={() => { setErrors({}); pick(p, printing); }} title="Choose condition, grade and more">
                     <span className="result-tile-art">
                       <CardThumb item={p} width={150} />
                       {counts[p.id] ? <span className="badge accent result-owned">You own {counts[p.id]}</span> : null}
+                      {!main && <span className="result-printing-tag">{printingShort(printing)}</span>}
                     </span>
                     <b className="result-tile-name">{p.name}</b>
                     <span className="small muted result-tile-set">
@@ -264,8 +285,21 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
                     </span>
                     <span className="result-price">{p.memberAdded ? <span className="small muted">No price data</span> : money(price)}</span>
                   </button>
+                  {printing && (
+                    <div className="result-printings" role="radiogroup" aria-label={`Printing of ${p.name}`}>
+                      {printings.map((x) => {
+                        const nm = p.prices?.[x]?.["Near Mint"]?.market;
+                        return (
+                          <button key={x} type="button" role="radio" aria-checked={printing === x} className={`chip ${printing === x ? "on" : ""}`} title={x}
+                            onClick={() => setTilePrinting((t) => ({ ...t, [p.id]: x }))}>
+                            {printingShort(x)}{nm != null ? <span className="chip-price"> {money(nm)}</span> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                   <button type="button" className="btn sm primary" disabled={pending} onClick={() => quick(p)}
-                    title={p.type === "card" ? "Add one Near Mint copy" : "Add one"}>+ Add</button>
+                    title={p.type === "card" ? `Add one Near Mint${main ? "" : ` ${printingShort(printing)}`} copy` : "Add one"}>+ Add</button>
                 </li>
               );
             })}

@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import ItemForm from "@/components/ItemForm";
 import { useToast } from "@/components/Toast";
 import { addItem, changeQuantity, dealAlertForCard, editItem, moveToCollection, quickAdd, removeFromWishlist, removeItem, watchProduct } from "@/app/app/collection/actions";
-import { CONDITIONS, GRADERS, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, unitValue } from "@/lib/collection";
+import { CONDITIONS, GRADERS, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, printingShort, unitValue } from "@/lib/collection";
 import AlertSheet from "@/components/AlertSheet";
 import DealSheet from "@/components/DealSheet";
 import LockedErr from "@/components/LockedErr";
@@ -69,8 +69,17 @@ const showPop = (el) => {
 
 const Err = LockedErr;
 
-/** A copy's name in the box: "PSA 10", "Raw · Near Mint", "Sealed". */
-const copyName = (it) => (it.kind === "graded" ? gradeName(it.grader, it.grade) : it.kind === "sealed" ? "Sealed" : `Raw · ${it.condition || "Near Mint"}`);
+/**
+ * A copy's name in the box: "PSA 10", "Raw · Near Mint", "Sealed". A card that comes in more than one printing names
+ * the copy's ("Reverse Holo · Near Mint", "PSA 10 · Reverse Holo"), so a Reverse Holo is never mistaken for the other.
+ */
+const copyName = (it, product) => {
+  const printings = product?.type === "card" ? Object.keys(product.prices || {}) : [];
+  const printing = printings.length > 1 ? printingShort(it.printing || printings[0]) : null;
+  if (it.kind === "graded") return [gradeName(it.grader, it.grade), printing].filter(Boolean).join(" · ");
+  if (it.kind === "sealed") return "Sealed";
+  return `${printing || "Raw"} · ${it.condition || "Near Mint"}`;
+};
 
 /**
  * The chosen copy's details, in a pop-up over the page, with Delete and Save changes. A copy with no market price takes the
@@ -102,9 +111,9 @@ function CopyDetails({ it, product, binders, pending, errors, onSave, onDelete, 
         </button>
         {market === null && !open && <p className="own-note">No market price yet. Set your own value here.</p>}
         {open && (
-        <div className="own-pop" role="dialog" aria-label={`Details for ${copyName(it)}`} ref={showPop}>
+        <div className="own-pop" role="dialog" aria-label={`Details for ${copyName(it, product)}`} ref={showPop}>
         <div className="own-pop-head">
-          <b>{copyName(it)}</b>
+          <b>{copyName(it, product)}</b>
           <button type="button" className="own-pop-close" aria-label="Close" onClick={() => onToggle(false)}>✕</button>
         </div>
         {market === null && <p className="own-note">No market price yet. Set your own value below.</p>}
@@ -309,7 +318,7 @@ export default function CardActions({ product, mine, binders, watch, plan, price
               <div className="own-tr own-th" role="row"><span role="columnheader">Variant</span><span role="columnheader">Qty</span><span role="columnheader">Value</span><span /></div>
               {owned.map((it) => {
                 const each = unitValue(it);
-                const name = copyName(it);
+                const name = copyName(it, product);
                 const isActive = owned.length > 1 && it.id === active?.id;
                 return (
                   <div key={it.id} className={`own-tr ${isActive ? "on" : ""}`} role="row">
@@ -332,10 +341,10 @@ export default function CardActions({ product, mine, binders, watch, plan, price
               })}
             </div>
             {addButton("+ Add a copy")}
-            {owned.length > 1 && active && <p className="own-note own-editing">Details below are for <b>{copyName(active)}</b>. Tap a pencil to switch.</p>}
+            {owned.length > 1 && active && <p className="own-note own-editing">Details below are for <b>{copyName(active, product)}</b>. Tap a pencil to switch.</p>}
             {active && (
               <CopyDetails key={active.id} it={active} product={product} binders={binders} pending={pending} errors={errors} open={detailsOpen} onToggle={setDetailsOpen}
-                onSave={(input) => run(() => editItem(active.id, input), "Saved.", null, () => setDetailsOpen(false))} onDelete={() => setConfirm({ id: active.id, name: copyName(active), quantity: active.quantity })} />
+                onSave={(input) => run(() => editItem(active.id, input), "Saved.", null, () => setDetailsOpen(false))} onDelete={() => setConfirm({ id: active.id, name: copyName(active, product), quantity: active.quantity })} />
             )}
           </>
         ) : wish ? (
