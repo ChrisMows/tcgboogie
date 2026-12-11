@@ -1,5 +1,5 @@
 import "server-only";
-import { loadPictures, pictureFor } from "@/lib/card-images";
+import { loadPictures, pictureFor, printingKey } from "@/lib/card-images";
 import { creditsLow, getProduct, prefetchProducts } from "@/lib/catalog";
 import { change, marketValue, summarize, valueRange } from "@/lib/collection";
 import * as store from "@/lib/store";
@@ -12,7 +12,7 @@ const STALE_MS = 20 * 3600 * 1000;
 /** A product trimmed to what pages and client components need. */
 export const slim = (p) => p && {
   id: p.id, type: p.type, name: p.name, setName: p.setName, setId: p.setId || null, number: p.number, rarity: p.rarity || null,
-  image: p.image, tcgplayerUrl: p.tcgplayerUrl, prices: p.prices, graded: p.graded || {}, recentSales: p.recentSales || [], history: p.history || [],
+  image: p.image, ...(p.printingImages ? { printingImages: p.printingImages } : {}), tcgplayerUrl: p.tcgplayerUrl, prices: p.prices, graded: p.graded || {}, recentSales: p.recentSales || [], history: p.history || [],
   ...(p.language && p.language !== "english" ? { language: p.language } : {}),
   ...(p.memberAdded ? { memberAdded: true, sourceUrl: p.sourceUrl } : {}),
   ...(p.topps ? { topps: p.topps } : {}),
@@ -83,7 +83,8 @@ export async function loadCollection(user) {
     enriched.push({
       ...it,
       // A picture saved because TCGplayer has none comes first: the copy's own saved link is TCGplayer's missing one.
-      image: pictureFor(it.productId) || it.image || p?.image || null,
+      // A copy of a printing with its own picture (a Reverse Holo's set stamp) shows that one.
+      image: (it.printing && pictureFor(printingKey(it.productId, it.printing))) || pictureFor(it.productId) || it.image || p?.image || null,
       tcgplayerUrl: it.tcgplayerUrl || p?.tcgplayerUrl || null,
       change7: it.kind === "graded" ? changes?.[7] ?? null : change(p, 7),
       range: p ? valueRange(p, it) : null, // Floor and Ceiling values (lib/collection.js summarize)

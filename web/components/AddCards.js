@@ -251,7 +251,7 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
       {picked ? (
         <div className="picked" ref={pickedRef}>
           <div className="picked-head">
-            <CardThumb item={picked} width={72} />
+            <CardThumb item={picked.printing && picked.printingImages?.[picked.printing] ? { ...picked, image: picked.printingImages[picked.printing] } : picked} width={72} />
             <div className="picked-info">
               <b>{picked.name}</b>
               <div className="small muted">{picked.setName}{picked.number ? ` · ${picked.number}` : ""}{picked.language === "japanese" ? " · Japanese" : ""}</div>
@@ -275,7 +275,7 @@ export default function AddCards({ binders, owned = {}, isDemo, autoFocus = fals
                 <li key={`${p.id}:${p.language || "english"}`} className="result-tile">
                   <button type="button" className="result-tile-main" onClick={() => { setErrors({}); pick(p, printing); }} title="Choose condition, grade and more">
                     <span className="result-tile-art">
-                      <CardThumb item={p} width={150} />
+                      <CardThumb item={printing && p.printingImages?.[printing] ? { ...p, image: p.printingImages[printing] } : p} width={150} />
                       {counts[p.id] ? <span className="badge accent result-owned">You own {counts[p.id]}</span> : null}
                       {!main && <span className="result-printing-tag">{printingShort(printing)}</span>}
                     </span>

@@ -3,6 +3,7 @@ import CopyButton from "@/components/CopyButton";
 import ReportSale from "@/components/ReportSale";
 import { rawSales } from "@/lib/report-sale";
 import MissingPicture from "@/components/MissingPicture";
+import PrintingPictures from "@/components/PrintingPictures";
 import GradingButton from "@/components/GradingButton";
 import SignatureButton from "@/components/SignatureButton";
 import { setLabel } from "@/lib/sets";
@@ -300,6 +301,10 @@ export default async function CardPage({ params, searchParams }) {
           <div className="card-hero-art">{p.type === "card" ? <CardSlabs product={p} mine={ownedCopies} /> : <CardThumb item={p} width={260} />}</div>
           <div className="card-report-row">
             <MissingPicture productId={p.id} language={p.language || language} />
+            {p.type === "card" && !p.tcg && (
+              <PrintingPictures productId={p.id} language={p.language || language} printings={Object.keys(p.prices || {})}
+                pictures={p.printingImages || {}} isAdmin={Boolean(user?.isAdmin)} />
+            )}
             {!isSealed && !p.tcg && (
               <span className="price-wrong">
                 <a href="#report-sale" className="btn price-wrong-btn" title="Seen it sell for more or less? Show us the sale.">

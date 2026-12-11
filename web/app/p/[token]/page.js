@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import SignatureShowcase from "@/components/SignatureShowcase";
 import { effectivePlanKey, effectiveTier } from "@/lib/access";
 import { avatarFor, initials } from "@/lib/avatar";
-import { loadPictures, pictureFor } from "@/lib/card-images";
+import { loadPictures, pictureFor, printingKey } from "@/lib/card-images";
 import { loadProducts } from "@/lib/portfolio";
 import { getCurrentUser } from "@/lib/session";
 import { firstName, signatureCards } from "@/lib/showcase";
@@ -22,7 +22,7 @@ export default async function SharedProfile({ params }) {
   const chosen = signatureCards(items.filter((it) => it.list === "owned"), owner.showcase?.items);
   // Pictures as the collection shows them: a saved one first, then the copy's own, then the catalog's (3 lookups at most).
   const products = await loadProducts(chosen.map((it) => it.productId)).catch(() => ({}));
-  const picks = chosen.map((it) => ({ ...it, image: pictureFor(it.productId) || it.image || products[it.productId]?.image || null }));
+  const picks = chosen.map((it) => ({ ...it, image: (it.printing && pictureFor(printingKey(it.productId, it.printing))) || pictureFor(it.productId) || it.image || products[it.productId]?.image || null }));
   const avatar = avatarFor(owner);
   const premium = effectiveTier(owner) === "premium";
   const name = firstName(owner.name);

@@ -1393,6 +1393,12 @@ details.era > .set-grid { margin-bottom: 14px; }
 .picture-result { color: var(--text); }
 .picture-result.fixed { color: var(--good); }
 .picture-result.error { color: var(--warn); }
+/* Admin: a printing's own picture (components/PrintingPictures.js), opened under the picture's buttons */
+.card-report-row .price-wrong.printing-pics-open, .card-hero-left .card-report-row .price-wrong.printing-pics-open { flex: 1 1 100%; order: 10; } /* its own line, after the other buttons */
+.printing-pics img { flex: none; width: 36px !important; height: 50px !important; }
+.printing-pics { display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.printing-pics input[type="file"] { font-size: 12px; }
 .report-sale-open { margin-top: 12px; border-color: var(--accent); color: var(--accent); }
 .report-sale-open:hover { background: var(--accent-soft); }
 #report-sale { scroll-margin-top: 90px; }
@@ -3070,10 +3076,10 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .cs-track::-webkit-scrollbar { display: none; }
 .cs-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; display: flex; align-items: center; justify-content: center; padding: 4px 0 10px; }
 .cs-slide > * { margin: 0 auto; }
-.cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.cs-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 2px; }
 .cs-arrow { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--panel); color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; flex: none; }
 .cs-arrow:disabled { opacity: 0.3; cursor: default; }
-.cs-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.cs-mid { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; } /* the room between the arrows: "Your Reverse Holo" fits */
 .cs-label { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .cs-dots { display: flex; gap: 6px; }
 .cs-dots button { width: 7px; height: 7px; padding: 0; border-radius: 50%; border: 0; background: var(--border-strong); cursor: pointer; transition: background 0.2s, transform 0.2s; }

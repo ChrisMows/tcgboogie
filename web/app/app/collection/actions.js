@@ -9,6 +9,7 @@ import { discordAdmins } from "@/lib/admin-alerts";
 import { logError } from "@/lib/log";
 import { useQuota } from "@/lib/quota";
 import { slim } from "@/lib/portfolio";
+import { withPrintingPictures } from "@/lib/card-images";
 import { SLOW_DOWN, allow, allowSearch, refundSearch } from "@/lib/rate-limit";
 import { collectionLocked, lockedResult } from "@/lib/collection-lock";
 import { requireUser } from "@/lib/session";
@@ -25,7 +26,7 @@ function refresh(productId) {
 /** What the pack-opening reveal shows for a card just added to the collection (cards only, not sealed). */
 const revealFor = (p, { value = null, quantity = 1, item = null } = {}) => (p?.type === "card" ? {
   productId: p.id, name: String(p.name || "").replace(/\s*\(.*\)$/, ""), setName: p.setName || null, number: p.number || null,
-  image: p.image || null, value, quantity,
+  image: (item?.printing && p.printingImages?.[item.printing]) || p.image || null, value, quantity, // a Reverse Holo's own picture
   ...(item?.kind === "graded" ? { kind: "graded", grader: item.grader, grade: item.grade } : {}), // graded: revealed in its slab
 } : null);
 
@@ -58,7 +59,7 @@ export async function searchCatalog(query) {
     }
     // "corphish reverse": the printing words only pick which printing the results show (components/AddCards.js).
     const { text } = printingInSearch(query);
-    const results = (await searchWithRequests(text.length >= 2 ? text : query)).map(slim);
+    const results = (await withPrintingPictures(await searchWithRequests(text.length >= 2 ? text : query))).map(slim);
     if (results.length) return { ok: true, results };
     return {
       ok: false,

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { log } from "@/lib/log";
 import { setLabel } from "@/lib/sets";
@@ -10,30 +10,77 @@ import { setLabel } from "@/lib/sets";
 //      number). An exact match is used at once, for that card everywhere, for every member (card_image table).
 //   2. otherwise (nothing found, or only the regular version of a variant like "Master Ball Pattern") put it in
 //      Admin -> Requests and DM the admin on Discord, who can paste a picture link there.
+// A printing's own picture (a Reverse Holo with its set stamp, which TCGplayer and TCGdex don't have) is a card_image
+// row keyed "<product ID>::<printing>" ("84432::Reverse Holofoil"): products carry them as printingImages, shown when
+// that printing is picked or owned. An admin adds one on the card page (a link, or an uploaded photo kept in the row
+// as a data: URL and served by /api/card-picture), or from a member's "No Reverse Holo photo?" request.
 const { cardImages, cardRequests, users, accounts } = schema;
 const SITE = (process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "");
 const TCGDEX = "https://api.tcgdex.net/v2";
 const g = globalThis;
 g.__tcgCardImages ??= { at: 0, map: new Map() };
 
-/** Every saved picture, read at most every 5 minutes (a handful of rows). */
+export const PRINTING_KEY = "::";
+/** The card_image key of a printing's own picture: "84432::Reverse Holofoil". */
+export const printingKey = (productId, printing) => `${productId}${PRINTING_KEY}${printing}`;
+/** Where an uploaded photo (a data: URL in its row) is served from; v changes when it's replaced. */
+const servedAt = (key, at) => `/api/card-picture?k=${encodeURIComponent(key)}&v=${new Date(at).getTime().toString(36)}`;
+
+/**
+ * Every saved picture, read at most every 5 minutes (a handful of rows). Uploaded photos aren't read here, only their
+ * address, so a page never carries one inline.
+ */
+// The local preview (no database): one printing picture to try it with.
+const DEMO_PICTURES = [["84432::Reverse Holofoil", "/cards/corphish-ex-deoxys-057-reverse-holo.webp"]];
+
 export async function loadPictures() {
-  if (!db || Date.now() - g.__tcgCardImages.at < 5 * 60000) return g.__tcgCardImages.map;
+  if (!db) { if (!g.__tcgCardImages.map.size) g.__tcgCardImages.map = new Map(DEMO_PICTURES); return g.__tcgCardImages.map; }
+  if (Date.now() - g.__tcgCardImages.at < 5 * 60000) return g.__tcgCardImages.map;
   try {
-    const rows = await db.select({ productId: cardImages.productId, image: cardImages.image }).from(cardImages);
-    g.__tcgCardImages = { at: Date.now(), map: new Map(rows.map((r) => [r.productId, r.image])) };
+    const rows = await db.select({
+      productId: cardImages.productId, createdAt: cardImages.createdAt,
+      image: sql`case when ${cardImages.image} like 'data:%' then null else ${cardImages.image} end`,
+    }).from(cardImages);
+    g.__tcgCardImages = { at: Date.now(), map: new Map(rows.map((r) => [r.productId, r.image || servedAt(r.productId, r.createdAt)])) };
   } catch { g.__tcgCardImages.at = Date.now(); /* table not there yet: no saved pictures */ }
   return g.__tcgCardImages.map;
+}
+
+/** An uploaded photo's bytes and type, for /api/card-picture, or null. */
+export async function uploadedPicture(key) {
+  if (!db || !key) return null;
+  const [row] = await db.select({ image: cardImages.image }).from(cardImages).where(eq(cardImages.productId, String(key))).limit(1);
+  const m = String(row?.image || "").match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  return m ? { type: m[1], bytes: Buffer.from(m[2], "base64") } : null;
+}
+
+/** A card's printing pictures, { "Reverse Holofoil": url } (call loadPictures() first). */
+export function printingPictures(productId) {
+  const head = `${productId}${PRINTING_KEY}`;
+  const out = {};
+  for (const [k, url] of g.__tcgCardImages.map) if (k.startsWith(head)) out[k.slice(head.length)] = url;
+  return out;
+}
+
+/** Products with their printing pictures (printingImages), for search results. */
+export async function withPrintingPictures(list) {
+  await loadPictures();
+  return list.map((p) => {
+    if (!p?.id || p.type !== "card") return p;
+    const pics = printingPictures(p.id);
+    return Object.keys(pics).length ? { ...p, printingImages: pics } : p;
+  });
 }
 
 /** The saved picture for a product, if any (call loadPictures() first). */
 export const pictureFor = (productId) => g.__tcgCardImages.map.get(String(productId)) || null;
 
-/** A product with its saved picture in place of TCGplayer's (which is missing when there's a saved one). */
+/** A product with its saved picture in place of TCGplayer's (which is missing when there's a saved one), and its printings'. */
 export async function withPicture(p) {
   if (!p?.id) return p;
   const img = (await loadPictures()).get(String(p.id));
-  return img ? { ...p, image: img } : p;
+  const pics = p.type === "card" ? printingPictures(String(p.id)) : {};
+  return { ...p, ...(img ? { image: img } : {}), ...(Object.keys(pics).length ? { printingImages: pics } : {}) };
 }
 
 /** Does this address really serve a picture? (TCGplayer answers 403 for a missing one.) */
@@ -138,8 +185,8 @@ export async function reportMissingPicture(user, p) {
   }
 
   // Already waiting for the admin? Don't ask twice.
-  const [waiting] = await db.select({ id: cardRequests.id }).from(cardRequests)
-    .where(and(eq(cardRequests.kind, "picture"), eq(cardRequests.productId, productId), eq(cardRequests.status, "pending"))).limit(1);
+  const waiting = (await db.select({ id: cardRequests.id, card: cardRequests.card }).from(cardRequests)
+    .where(and(eq(cardRequests.kind, "picture"), eq(cardRequests.productId, productId), eq(cardRequests.status, "pending")))).some((r) => !r.card?.printing);
   if (waiting) return { status: "already", message: "Thanks! This one's already on our list, and we'll add a picture soon." };
 
   const reason = found ? `TCGdex only has the regular version (${found.where}), not "${splitName(p.name).variant}"` : "No picture on TCGplayer or TCGdex";
@@ -167,8 +214,77 @@ export async function setPictureFromRequest(admin, requestId, image) {
   if (!(await pictureLoads(url))) return "That link didn't load as a picture. Open it in a new tab, right-click the image, and copy the image address.";
   const [req] = await db.select().from(cardRequests).where(eq(cardRequests.id, Number(requestId))).limit(1);
   if (!req?.productId) return "That request is gone.";
-  await savePicture(req.productId, url, { source: "admin", note: `Request ${req.id}`, by: admin.email });
-  await db.update(cardRequests).set({ status: "added", reason: `Picture added by ${admin.email}`, reviewedBy: admin.email, reviewedAt: new Date() })
+  const printing = req.card?.printing || null;
+  await savePicture(printing ? printingKey(req.productId, printing) : req.productId, url, { source: "admin", note: `Request ${req.id}`, by: admin.email });
+  const same = await db.select({ id: cardRequests.id, card: cardRequests.card }).from(cardRequests)
     .where(and(eq(cardRequests.kind, "picture"), eq(cardRequests.productId, req.productId), eq(cardRequests.status, "pending")));
+  for (const r of same.filter((r) => (r.card?.printing || null) === printing)) {
+    await db.update(cardRequests).set({ status: "added", reason: `Picture added by ${admin.email}`, reviewedBy: admin.email, reviewedAt: new Date() })
+      .where(eq(cardRequests.id, r.id));
+  }
   return null;
+}
+
+const MAX_UPLOAD = 600 * 1024; // an uploaded photo, after the browser shrinks it (lib/shrink-image.js)
+/**
+ * Admin, on a card page: a printing's own picture, from a link or an uploaded photo ({ type, base64 }). Closes that
+ * printing's waiting requests. Returns an error message or null.
+ */
+export async function savePrintingPicture(admin, product, printing, { link = "", upload = null } = {}) {
+  if (!product?.id || product.type !== "card") return "That card is gone.";
+  if (!Object.keys(product.prices || {}).includes(printing)) return "This card doesn't come in that printing.";
+  let image = String(link || "").trim();
+  if (upload?.base64) {
+    if (!/^image\/(jpeg|png|webp)$/.test(upload.type || "")) return "Upload a JPEG, PNG or WebP photo.";
+    if (upload.base64.length * 0.75 > MAX_UPLOAD) return "That photo is too big. Crop it closer to the card and try again.";
+    image = `data:${upload.type};base64,${upload.base64}`;
+  } else {
+    if (!/^https:\/\/\S+$/.test(image)) return "Paste a picture link that starts with https://, or upload a photo.";
+    if (!(await pictureLoads(image))) return "That link didn't load as a picture. Open it in a new tab, right-click the image, and copy the image address.";
+  }
+  await savePicture(printingKey(product.id, printing), image, { source: "admin", note: `${printing} picture`, by: admin.email });
+  const waiting = await db.select({ id: cardRequests.id, card: cardRequests.card }).from(cardRequests)
+    .where(and(eq(cardRequests.kind, "picture"), eq(cardRequests.productId, String(product.id)), eq(cardRequests.status, "pending")));
+  for (const r of waiting.filter((r) => r.card?.printing === printing)) {
+    await db.update(cardRequests).set({ status: "added", reason: `Picture added by ${admin.email}`, reviewedBy: admin.email, reviewedAt: new Date() })
+      .where(eq(cardRequests.id, r.id));
+  }
+  await log("website", "info", `${printing} picture added for ${product.name} (${product.id})`, { upload: Boolean(upload?.base64) }, admin.id);
+  return null;
+}
+
+/** Admin: take a printing's own picture away (the card shows its regular picture for that printing again). */
+export async function removePrintingPicture(productId, printing) {
+  await db.delete(cardImages).where(eq(cardImages.productId, printingKey(productId, printing)));
+  g.__tcgCardImages.at = 0;
+}
+
+/**
+ * A member's "No Reverse Holo photo?" on a card page: put it in Admin -> Requests (once) and DM the admin. TCGdex has
+ * one picture per card, so there's nothing to look up. Returns { status, message } like reportMissingPicture.
+ */
+export async function reportMissingPrintingPicture(user, p, printing) {
+  const productId = String(p.id);
+  await loadPictures();
+  if (printingPictures(productId)[printing]) return { status: "ok", message: `This card has a ${printing} picture now. Refresh the page to see it.` };
+  const waiting = (await db.select({ id: cardRequests.id, card: cardRequests.card }).from(cardRequests)
+    .where(and(eq(cardRequests.kind, "picture"), eq(cardRequests.productId, productId), eq(cardRequests.status, "pending")))).some((r) => r.card?.printing === printing);
+  if (waiting) return { status: "already", message: "Thanks! This one's already on our list, and we'll add a picture soon." };
+  const pageUrl = `${SITE}/app/cards/${encodeURIComponent(productId)}${p.language === "japanese" ? "?lang=japanese" : ""}`;
+  const reason = `No ${printing} picture (TCGplayer and TCGdex only have the regular card)`;
+  await db.insert(cardRequests).values({ userId: user.id, kind: "picture", query: `${p.name}${p.number ? ` ${p.number}` : ""} · ${printing}`, link: pageUrl,
+    status: "pending", productId, language: p.language || "english", reason, card: { name: p.name, setName: p.setName || null, number: p.number || null, printing } });
+  await log("website", "info", `Missing ${printing} picture reported: ${p.name} (${productId})`, null, user.id);
+  try {
+    const id = await adminDiscordId();
+    if (id) {
+      const { sendDiscordDM } = await import("@/lib/notify");
+      await sendDiscordDM(id, {
+        title: `📷 Missing ${printing} picture: ${p.name}`,
+        description: `${[p.setName, p.number && `#${p.number}`].filter(Boolean).join(" · ")}\nAdd one on the card page (Admin: printing pictures) or in Admin → Requests → Pictures.`,
+        url: pageUrl,
+      });
+    }
+  } catch (e) { await log("website", "warn", `Couldn't DM the admin about a missing ${printing} picture: ${e.message}`); }
+  return { status: "queued", message: `Thanks! We've asked a person to add a ${printing} picture. It usually takes a day or two.` };
 }
