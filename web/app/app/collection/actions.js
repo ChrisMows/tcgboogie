@@ -12,6 +12,7 @@ import { slim } from "@/lib/portfolio";
 import { withPrintingPictures } from "@/lib/card-images";
 import { SLOW_DOWN, allow, allowSearch, refundSearch } from "@/lib/rate-limit";
 import { collectionLocked, lockedResult } from "@/lib/collection-lock";
+import { saveShare, stopShare } from "@/lib/collection-share";
 import { requireUser } from "@/lib/session";
 import * as store from "@/lib/store";
 import { alertsWord, atWatchLimit, currentPrice, isTriggered, parseTcgplayerInput, validateWatch } from "@/lib/watches";
@@ -368,6 +369,27 @@ export async function watchProduct(productId, input = {}) {
 
 // ---------- binders ----------
 const cleanName = (n) => String(n || "").trim().replace(/\s+/g, " ").slice(0, 40);
+
+// ---------- for sale: a private link to the whole collection or one binder (lib/collection-share.js) ----------
+const saleUrl = (token) => `${(process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "")}/binder/${token}`;
+
+/** Switch on, or update, the sale link for the whole collection (binderId null) or one binder. Returns { ok, id, url }. */
+export async function shareForSale(binderId, input) {
+  const user = await requireUser();
+  if (!await allow("collectionShare", user.id)) return { ok: false, error: SLOW_DOWN };
+  const row = await saveShare(user.id, binderId, input || {});
+  if (!row) return { ok: false, error: "That binder is no longer there." };
+  refresh();
+  return { ok: true, id: row.id, url: saleUrl(row.token) };
+}
+
+/** Switch a sale link off: anyone with it sees "not found" from now on. */
+export async function stopSaleShare(id) {
+  const user = await requireUser();
+  await stopShare(user.id, id);
+  refresh();
+  return { ok: true };
+}
 
 export async function addBinder(name) {
   const user = await requireUser();

@@ -40,7 +40,7 @@ export async function loadProducts(ids, maxLive = MAX_LIVE_LOOKUPS) {
 
 const RANGES = [1, 7, 30, 90, 365];
 /** A graded copy's change per range from its own saved daily values (store.itemHistories); null without history. */
-function itemRangeChanges(hist, now) {
+export function itemRangeChanges(hist, now) {
   const today = new Date().toISOString().slice(0, 10);
   const past = (hist || []).filter((h) => h.day < today && h.value > 0);
   if (!past.length || !(now > 0)) return null;

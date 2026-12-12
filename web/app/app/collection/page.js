@@ -7,6 +7,7 @@ import CollectionView from "@/components/CollectionView";
 import FeatureIntro from "@/components/FeatureIntro";
 import { catalogLive } from "@/lib/catalog";
 import { lockState } from "@/lib/collection-lock";
+import { listShares } from "@/lib/collection-share";
 import { GRADING_BINDER, chartSeries, marketChange, ownedCounts, unitValue } from "@/lib/collection";
 import { loadCollection } from "@/lib/portfolio";
 import { quotaStatus } from "@/lib/quota";
@@ -23,7 +24,7 @@ export default async function CollectionPage({ searchParams }) {
   const tab = sp?.tab === "wishlist" ? "wishlist" : sp?.tab === "binders" ? "binders" : "owned";
   const adding = sp?.add === "1";
   const c = await loadCollection(user);
-  const [watches, profiles] = await Promise.all([store.listWatches(user.id), store.listProfiles(user.id)]);
+  const [watches, profiles, shares] = await Promise.all([store.listWatches(user.id), store.listProfiles(user.id), tab === "binders" ? listShares(user.id).catch(() => []) : []]);
   const { summary } = c;
 
   const list = tab === "wishlist" ? c.wishlist : c.owned;
@@ -111,7 +112,7 @@ export default async function CollectionPage({ searchParams }) {
         <Link href="/app/collection?tab=wishlist" role="tab" aria-selected={tab === "wishlist"} className={tab === "wishlist" ? "on" : ""}>♡ Wishlist <span>{c.wishlist.length}</span></Link>
         <Link href="/app/collection?tab=binders" data-tour="tab-binders" role="tab" aria-selected={tab === "binders"} className={tab === "binders" ? "on" : ""}>▤ Binders <span>{c.binders.length + 1}</span></Link>
       </div>
-      {tab === "binders" ? <BinderTab binders={c.binders} items={c.owned} />
+      {tab === "binders" ? <BinderTab binders={c.binders} items={c.owned} shares={shares.map(({ userId, ...x }) => x)} />
         : <CollectionView key={`${tab}-${startBinder}`} tab={tab} items={list} binders={c.binders} products={c.products} watched={watches.map((w) => w.productId)} isDemo={user.demo}
           initialBinder={tab === "owned" ? startBinder : "all"} />}
 

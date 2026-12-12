@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
+import SaleShare from "@/components/SaleShare";
 import { useToast } from "@/components/Toast";
 import { addBinder, removeBinder, renameBinder } from "@/app/app/collection/actions";
 import { GRADING_BINDER, money, unitValue } from "@/lib/collection";
@@ -13,12 +14,14 @@ import { GRADING_BINDER, money, unitValue } from "@/lib/collection";
  * worth), plus "Not in a binder". Tap a tile to see just those cards on the Collection tab. Add, rename and remove
  * binders right here; removing one keeps its cards.
  */
-export default function BinderTab({ binders, items }) {
+export default function BinderTab({ binders, items, shares = [] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [toast, show] = useToast();
   const [newBinder, setNewBinder] = useState("");
   const [renaming, setRenaming] = useState(null);
+  const [selling, setSelling] = useState(undefined); // the "For sale" dialog: null = whole collection, a binder id, undefined = closed
+  const shareOf = (binderId) => shares.find((x) => (x.binderId ?? null) === binderId) || null;
 
   const act = (fn, msg) => start(async () => {
     const r = await fn();
@@ -50,6 +53,18 @@ export default function BinderTab({ binders, items }) {
         Group your cards however you like. Pick a binder when you add or edit a card. Removing a binder keeps its cards.
       </p>
 
+      {/* Selling: a private link a buyer flips through like a binder (lib/collection-share.js, /binder/<token>). */}
+      <div className="sale-row">
+        <span className="sale-row-icon" aria-hidden="true">🏷️</span>
+        <div className="sale-row-text">
+          <b>Selling your cards?</b>
+          <span className="small muted">Send a buyer a link to flip through your whole collection or one binder, with every card&apos;s value.</span>
+        </div>
+        <button type="button" className={`btn sm ${shareOf(null) ? "" : "primary"}`} onClick={() => setSelling(null)}>
+          {shareOf(null) ? "Whole collection: link on" : "Share whole collection"}
+        </button>
+      </div>
+
       {tiles.length === 0 ? (
         <div className="panel empty-state">No binders yet. Add one above, then pick it when you add or edit a card.</div>
       ) : (
@@ -77,6 +92,9 @@ export default function BinderTab({ binders, items }) {
               <div className="small muted">{t.cards} {t.cards === 1 ? "card" : "cards"} · <span className="sensitive">{money(t.value)}</span></div>
               {!t.loose && !t.builtIn && renaming !== t.id && (
                 <div className="binder-tools">
+                  <button type="button" className={`link-btn small ${shareOf(t.id) ? "sale-on" : ""}`} onClick={() => setSelling(t.id)}>
+                    {shareOf(t.id) ? "🏷️ For sale · link on" : "🏷️ For sale"}
+                  </button>
                   <button type="button" className="link-btn small" onClick={() => setRenaming(t.id)}>Rename</button>
                   <button type="button" className="link-btn small danger-link" disabled={pending}
                     onClick={() => window.confirm(`Remove the binder "${t.name}"? Its cards stay in your collection.`) && act(() => removeBinder(t.id), "Binder removed.")}>Remove</button>
@@ -86,6 +104,16 @@ export default function BinderTab({ binders, items }) {
           ))}
         </div>
       )}
+      {selling !== undefined && (() => {
+        const b = selling === null ? null : tiles.find((x) => x.id === selling);
+        const scope = selling === null ? items : items.filter((it) => it.binderId === selling);
+        const value = scope.reduce((v, it) => v + (unitValue(it) ?? 0) * it.quantity, 0);
+        return (
+          <div className="sale-share-back" onClick={(e) => e.target === e.currentTarget && setSelling(undefined)}>
+            <SaleShare key={String(selling)} binderId={selling} name={b ? b.name : "your collection"} share={shareOf(selling)} value={value} onClose={() => setSelling(undefined)} />
+          </div>
+        );
+      })()}
       {toast}
     </>
   );

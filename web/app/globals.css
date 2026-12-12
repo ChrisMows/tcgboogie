@@ -3510,3 +3510,116 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .card-hero-art .cs-slide .slab, .card-hero-art .cs-slide .thumb { width: auto !important; height: 100% !important; max-width: 100%; }
 .card-hero-art .cs-slide > * { height: 100%; width: fit-content !important; max-width: 100%; display: flex; align-items: center; justify-content: center; }
 .card-hero-art .cs-foot { margin-top: 4px; }
+
+/* ---------- Collection for sale (/binder/<token>, components/SaleBinder.js; owner settings components/SaleShare.js) ---------- */
+.sale-pub { max-width: 1240px; padding: 24px 0 56px; }
+.sale-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin: 6px 0 18px; }
+.sale-head h1 { font: 700 clamp(28px, 4vw, 40px) var(--font-head), sans-serif; margin: 4px 0 2px; }
+.sale-kicker { color: var(--accent); font: 700 12px var(--font-head), sans-serif; text-transform: uppercase; letter-spacing: 0.16em; }
+.sale-count { color: var(--muted); font-size: 17px; margin: 0; }
+.sale-head-right { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.sale-copy { display: inline-flex; align-items: center; gap: 7px; }
+.sale-total { display: flex; flex-direction: column; align-items: flex-end; }
+.sale-total span { color: var(--muted); font-size: 13px; }
+.sale-total b { font: 700 clamp(28px, 3.6vw, 38px) var(--font-head), sans-serif; line-height: 1.1; }
+.sale-total small { color: var(--muted); font-size: 12.5px; }
+.sale-note { background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 10px; padding: 12px 14px; margin: 0 0 18px; white-space: pre-line; }
+.sale-source { margin-top: 18px; text-align: center; }
+
+/* The binder: zippered leather around two 9-pocket pages. */
+.bb-stage { display: flex; align-items: center; gap: 14px; max-width: 1060px; margin: 0 auto; }
+.bb-arrow { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text); font-size: 28px; line-height: 1; cursor: pointer; }
+.bb-arrow.next:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.bb-arrow:disabled { opacity: 0.35; cursor: default; }
+.bb-book { --pad: clamp(10px, 1.6vw, 20px); --spine: 14px; position: relative; flex: 1; min-width: 0; display: grid; gap: 0; padding: var(--pad);
+  border-radius: 26px; perspective: 2400px;
+  background: radial-gradient(120% 80% at 50% 0%, #26272b, #141517 60%, #0d0e10);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 2px 0 rgba(255, 255, 255, 0.05); }
+.bb-book::before { content: ""; position: absolute; inset: 7px; border: 1.5px dashed rgba(255, 255, 255, 0.13); border-radius: 21px; pointer-events: none; }
+.bb-book.two { grid-template-columns: 1fr var(--spine) 1fr; }
+.bb-book.one { grid-template-columns: 1fr; }
+.bb-spine { background: linear-gradient(90deg, rgba(0, 0, 0, 0.55), rgba(255, 255, 255, 0.05) 50%, rgba(0, 0, 0, 0.55)); border-radius: 3px; margin: 6px 0; }
+.bb-page { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(5px, 0.8vw, 10px); padding: clamp(6px, 1vw, 12px); border-radius: 12px;
+  background: linear-gradient(180deg, #101114, #0b0c0e); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05), inset 0 6px 20px rgba(0, 0, 0, 0.5); }
+.bb-page.blank { height: 100%; }
+.bb-pocket { position: relative; aspect-ratio: 63 / 88; padding: 5%; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.07); cursor: pointer;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.015)); display: flex; align-items: center; justify-content: center; overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s; font: inherit; color: inherit; }
+.bb-pocket::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(118deg, transparent 30%, rgba(255, 255, 255, 0.07) 40%, transparent 52%); } /* the sleeve's sheen */
+.bb-pocket.empty { cursor: default; }
+.bb-pocket:not(.empty):hover { border-color: rgba(211, 255, 102, 0.45); }
+.bb-pocket.picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(211, 255, 102, 0.35); }
+.bb-pocket .thumb { width: 100% !important; min-width: 0 !important; height: 100%; object-fit: contain; }
+.bb-pocket .slab { width: 82% !important; min-width: 0 !important; margin: 0 auto; }
+.bb-pocket .qty-badge { top: 6px; right: 6px; z-index: 1; }
+/* The turning page: the old page on its front, the new one on its back, hinged on the spine. */
+.bb-leaf { position: absolute; top: var(--pad); bottom: var(--pad); transform-style: preserve-3d; animation-timing-function: cubic-bezier(0.45, 0.05, 0.3, 1); animation-fill-mode: forwards; z-index: 3; }
+.bb-book.two .bb-leaf { width: calc((100% - 2 * var(--pad) - var(--spine)) / 2); }
+.bb-leaf.next { left: calc(50% + var(--spine) / 2); transform-origin: left center; animation-name: bb-turn-next; }
+.bb-leaf.prev { left: var(--pad); transform-origin: right center; animation-name: bb-turn-prev; }
+.bb-book.one .bb-leaf { left: var(--pad); right: var(--pad); }
+.bb-leaf.single.next { transform-origin: left center; animation-name: bb-turn-next; }
+.bb-leaf.single.prev { transform-origin: right center; animation-name: bb-turn-prev; }
+.bb-leaf-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.bb-leaf-face .bb-page { height: 100%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 10px 30px rgba(0, 0, 0, 0.45); }
+.bb-leaf-face.back { transform: rotateY(180deg); }
+.bb-leaf-face::after { content: ""; position: absolute; inset: 0; border-radius: 12px; pointer-events: none; animation: bb-shade inherit; }
+@keyframes bb-turn-next { from { transform: rotateY(0deg); } to { transform: rotateY(-180deg); } }
+@keyframes bb-turn-prev { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
+.bb-nav { display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap; margin: 16px 0 26px; color: var(--muted); font-size: 14px; }
+.bb-jump { display: flex; align-items: center; gap: 8px; padding-left: 18px; border-left: 1px solid var(--border); }
+.bb-jump input { width: 64px; padding: 6px 8px; }
+@media (max-width: 859px) {
+  .bb-stage { gap: 6px; }
+  .bb-arrow { width: 36px; height: 60px; font-size: 24px; }
+}
+
+/* The details table. */
+.sale-table-wrap { margin-top: 8px; }
+.sale-table-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.sale-table-head h2 { font: 700 22px var(--font-head), sans-serif; margin: 0; }
+.sale-table-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sale-table-tools input[type="search"] { width: 220px; padding: 7px 10px; }
+.sale-table { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.sale-tr { display: grid; grid-template-columns: minmax(180px, 2.2fr) 1.6fr 0.8fr 1.3fr 0.4fr 1fr 0.9fr 1.3fr; gap: 10px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.sale-tr.no-values { grid-template-columns: minmax(180px, 2.4fr) 1.8fr 0.9fr 1.4fr 0.5fr 1.4fr; }
+.sale-th { border-top: 0; background: var(--panel-2); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.sale-tr.picked { background: rgba(211, 255, 102, 0.07); box-shadow: inset 3px 0 0 var(--accent); }
+.sale-tr.empty { display: block; color: var(--muted); text-align: center; }
+.sale-card { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sale-card b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sale-card .thumb, .sale-card .slab, .sale-card .sealed-wrap { flex: none; }
+.grade-pill { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden; font-size: 12.5px; }
+.grade-pill b { background: var(--panel-2); padding: 2px 7px; }
+.grade-pill i { font-style: normal; padding: 2px 7px; color: var(--muted); }
+.sale-cert { display: block; margin-top: 2px; }
+.sale-value { font-weight: 700; font-size: 15px; }
+.sale-value small { display: block; font-weight: 400; font-size: 11px; }
+.sale-chg { font-weight: 600; }
+.sale-chg.up { color: var(--good); }
+.sale-chg.down { color: var(--bad); }
+.sale-links { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; }
+@media (max-width: 859px) {
+  .sale-th { display: none; }
+  .sale-tr, .sale-tr.no-values { grid-template-columns: 1fr 1fr; gap: 4px 12px; padding: 12px; }
+  .sale-tr > .sale-card { grid-column: 1 / -1; }
+  .sale-tr > [data-label]::before { content: attr(data-label); display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+  .sale-tr > .sale-links { grid-column: 1 / -1; }
+  .sale-table-tools input[type="search"] { width: 100%; }
+}
+
+/* Owner settings (Collection → Binders → For sale). */
+.sale-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(211, 255, 102, 0.3); border-radius: var(--radius);
+  background: linear-gradient(90deg, rgba(211, 255, 102, 0.07), transparent 70%), var(--panel-2); margin: 0 0 14px; flex-wrap: wrap; }
+.sale-row-icon { font-size: 22px; }
+.sale-row-text { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 2px; }
+.binder-tools .sale-on { color: var(--accent); }
+.sale-share-back { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.6); display: grid; place-items: center; padding: 16px; }
+.sale-share { width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5); }
+.sale-share-head { display: flex; justify-content: space-between; gap: 12px; }
+.sale-share-head p { margin: 4px 0 12px; }
+.sale-share-link { display: flex; gap: 8px; margin-bottom: 6px; }
+.sale-share-link input { flex: 1; min-width: 0; }
+.sale-share-form { margin: 12px 0; }
+.sale-share-actions { display: flex; justify-content: flex-end; gap: 10px; }

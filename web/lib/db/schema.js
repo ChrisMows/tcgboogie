@@ -643,6 +643,24 @@ export const savedDecks = pgTable("saved_deck", {
   updatedAt: timestamp("updated_at", { mode: "date" }).notNull().defaultNow(),
 }, (t) => [index("saved_deck_user_idx").on(t.userId)]);
 
+// Collection for sale (/binder/<token>): a private link to the member's whole collection (binder_id null) or one
+// binder, shown as a binder you flip through with a detail table below (lib/collection-share.js). The asking price is
+// a fixed amount or a percent of market; show_values off hides per-card values. A new token each time it's switched
+// on; switching off deletes the row. Goes with the binder and with the account.
+export const collectionShares = pgTable("collection_share", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  binderId: integer("binder_id").references(() => binders.id, { onDelete: "cascade" }),
+  token: text("token").notNull(),
+  title: text("title"), // the heading buyers see; null = "<first name>'s collection" or the binder's name
+  askingPrice: doublePrecision("asking_price"), // a fixed price for everything, or
+  askingPct: integer("asking_pct"), // a percent of today's market value
+  note: text("note"),
+  showValues: boolean("show_values").notNull().default(true),
+  views: integer("views").notNull().default(0),
+  createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("collection_share_token_idx").on(t.token), index("collection_share_user_idx").on(t.userId)]);
+
 // Pulls (/app/pulls): a member's product openings and the cards they pulled. share_token (off by default) makes a
 // public /pulls/<token> link for that one opening; turning sharing off clears it. Deleted with the account.
 export const pullSessions = pgTable("pull_session", {

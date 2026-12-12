@@ -20,6 +20,8 @@ export const LIMITS = {
   pushTest: { max: 10, windowMs: 60 * 60 * 1000 }, // "Send a test" push alerts
   setLoad: { max: 80, windowMs: 60 * 60 * 1000 }, // whole-set card lists (the expensive one); 40 an hour turned members away browsing sets (Dec 2026)
   pullAdd: { max: 300, windowMs: 60 * 60 * 1000 }, // Pulls: cards added to an opening (saved prices first; a live lookup only for a card never looked up)
+  collectionShare: { max: 60, windowMs: 60 * 60 * 1000 }, // "For sale" links switched on or their settings saved
+  sharedBinder: { max: 120, windowMs: 10 * 60 * 1000 }, // shared "for sale" pages opened, per visitor address (database reads only)
   deckCheck: { max: 60, windowMs: 60 * 60 * 1000 }, // Decks: "Check a deck" (database reads only, no paid lookups)
   smsCode: { max: 5, windowMs: 24 * 60 * 60 * 1000, persist: true }, // "text me a code" requests
   ebayList: { max: 30, windowMs: 60 * 60 * 1000 }, // eBay listings created
