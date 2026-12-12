@@ -766,9 +766,13 @@ a.deal-tile:hover { text-decoration: none; transform: translateY(-3px); border-c
 .qty-badge { position: absolute; top: 6px; right: 6px; background: var(--accent); color: var(--accent-ink); font-weight: 800; font-size: 12px; border-radius: 6px; padding: 1px 7px; }
 .stack-badge { top: 16px; right: 16px; z-index: 2; border: 0; font-family: inherit; line-height: inherit; cursor: pointer; display: inline-flex; white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); transition: padding 0.2s; }
+.stack-badge { align-items: center; gap: 3px; padding: 2px 6px 2px 7px; }
+.stack-badge .stack-icon { flex: none; margin-right: 1px; }
 .stack-badge .stack-total { display: inline-block; max-width: 0; overflow: hidden; vertical-align: bottom; transition: max-width 0.25s ease; }
+.stack-badge .stack-caret { font-size: 14px; line-height: 1; margin-left: 1px; opacity: 0.75; transition: transform 0.25s; }
 .stack-badge.open .stack-total { max-width: 110px; }
-@media (hover: hover) { .stack-badge:hover .stack-total { max-width: 110px; } }
+.stack-badge.open .stack-caret { transform: rotate(180deg); }
+@media (hover: hover) { .stack-badge:hover .stack-total { max-width: 110px; } .stack-badge:hover .stack-caret { transform: rotate(180deg); } }
 .hide-values .stack-badge .stack-total { color: inherit !important; background: none; visibility: hidden; max-width: 0; }
 .tile-name { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-meta { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

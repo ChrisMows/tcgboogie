@@ -42,19 +42,37 @@ function DayChange({ it, quantity }) {
   );
 }
 
+const PEEK_KEY = "tcg-stack-peek";
+/** Two cards fanned behind each other: the badge is a stack you can open. */
+const StackIcon = () => (
+  <svg className="stack-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true">
+    <rect x="5" y="1.5" width="8" height="11" rx="1.5" /><path d="M3 4.5v9a1.5 1.5 0 0 0 1.5 1.5H10" />
+  </svg>
+);
+
 /**
  * The ×3 badge on a grid tile: the tile shows one card's value, and tapping the badge (or hovering it) slides it open to
  * what the whole stack is worth, "×3 = $45.00". Outside the tile's link, so the tap doesn't open the card page.
  */
-function StackBadge({ it }) {
+function StackBadge({ it, peek }) {
   const [open, setOpen] = useState(false);
   const v = unitValue(it);
   const total = v !== null ? money(v * it.quantity) : null;
+  // Once per device, the first stack's badge opens by itself for a moment, so members learn the total is in there.
+  useEffect(() => {
+    if (!peek || !total) return undefined;
+    try { if (localStorage.getItem(PEEK_KEY)) return undefined; } catch { return undefined; }
+    // Remembered when it opens (not before), so a re-run of this effect can't use up the one peek.
+    const t1 = setTimeout(() => { setOpen(true); try { localStorage.setItem(PEEK_KEY, "1"); } catch {} }, 900);
+    const t2 = setTimeout(() => setOpen(false), 4200);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [peek, total]);
   return (
     <button type="button" className={`qty-badge stack-badge ${open ? "open" : ""}`} onClick={() => total && setOpen((o) => !o)}
       aria-expanded={total ? open : undefined} aria-label={total ? `${it.quantity} copies, worth ${total} together` : `${it.quantity} copies`}
       title={total ? `All ${it.quantity} together` : undefined}>
-      ×{it.quantity}{total && <span className="stack-total sensitive"> = {total}</span>}
+      <StackIcon />×{it.quantity}{total && <span className="stack-total sensitive"> = {total}</span>}
+      {total && <span className="stack-caret" aria-hidden="true">›</span>}
     </button>
   );
 }
@@ -123,7 +141,8 @@ export default function CollectionView({ items, binders, products, watched: watc
       (binder === "all" || (binder === GRADING_BINDER.id ? it.forGrading : binder === "none" ? !it.binderId : it.binderId === Number(binder)))
       && (kind === "all" || it.kind === kind)
       && matches(it));
-    const total = (it) => (unitValue(it) ?? 0) * it.quantity;
+    // Value sorts by what the view shows: one card's value on grid tiles, the whole line's value in the list.
+    const total = (it) => (unitValue(it) ?? 0) * (view === "list" && !wishlist ? it.quantity : 1);
     const gain = (it) => (it.purchasePrice !== null && it.purchasePrice !== undefined && unitValue(it) !== null ? (unitValue(it) - it.purchasePrice) * it.quantity : -Infinity);
     const by = {
       value: (a, b) => total(b) - total(a),
@@ -133,8 +152,9 @@ export default function CollectionView({ items, binders, products, watched: watc
       added: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)),
     };
     return [...list].sort(by[sort] || by.value);
-  }, [items, products, q, binder, kind, sort, range]);
+  }, [items, products, q, binder, kind, sort, range, view, wishlist]);
 
+  const firstStack = wishlist ? null : shown.find((it) => it.quantity > 1)?.id;
   const act = (fn, msg) => start(async () => { const r = await fn(); if (r?.ok === false && r.error) show(r.error, null, "bad"); else if (msg) show(msg); router.refresh(); });
 
   function watch(it) {
@@ -278,11 +298,12 @@ export default function CollectionView({ items, binders, products, watched: watc
         </div>
       ) : view === "grid" ? (
         <div className="tile-grid">
+          {/* firstStack: the first tile with more than one copy, whose badge peeks open once to show it can (StackBadge) */}
           {shown.map((it) => (
             <div className={`tile coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""} ${!wishlist && it.forGrading ? "for-grading" : ""}`} key={it.id} {...pressProps(it)}
               aria-selected={selecting ? sel.has(it.id) : undefined}>
               {check(it)}
-              {!wishlist && it.quantity > 1 && <StackBadge it={it} />}
+              {!wishlist && it.quantity > 1 && <StackBadge it={it} peek={it.id === firstStack} />}
               <Link href={`/app/cards/${it.productId}`} className="tile-link">
                 <div className="tile-art">
                   <CardThumb item={it} width={150} />
