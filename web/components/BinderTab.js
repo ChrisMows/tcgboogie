@@ -14,7 +14,7 @@ import { GRADING_BINDER, money, unitValue } from "@/lib/collection";
  * worth), plus "Not in a binder". Tap a tile to see just those cards on the Collection tab. Add, rename and remove
  * binders right here; removing one keeps its cards.
  */
-export default function BinderTab({ binders, items, shares = [] }) {
+export default function BinderTab({ binders, setBinders = [], items, shares = [] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [toast, show] = useToast();
@@ -39,6 +39,8 @@ export default function BinderTab({ binders, items, shares = [] }) {
   const tiles = [
     { id: GRADING_BINDER.id, name: GRADING_BINDER.name, builtIn: true, ...summary(items.filter((it) => it.forGrading)) },
     ...binders.map((b) => ({ id: b.id, name: b.name, ...summary(items.filter((it) => it.binderId === b.id)) })),
+    // Set binders (Sets → Make a binder) hold every card from their set you own, wherever else they are.
+    ...setBinders.map((b) => ({ id: b.id, name: b.name, set: true, ...summary(items.filter((it) => it.setName === b.setName && it.productType !== "sealed")) })),
     ...(loose.length ? [{ id: "none", name: "Not in a binder", loose: true, ...summary(loose) }] : []),
   ];
 
@@ -87,7 +89,7 @@ export default function BinderTab({ binders, items, shares = [] }) {
                   <button type="button" className="btn sm ghost" onClick={() => setRenaming(null)}>Cancel</button>
                 </form>
               ) : (
-                <Link href={`/app/collection/binders/${t.id}`} className="binder-name"><b>{t.name}</b>{t.builtIn && <span className="binder-badge">Built in</span>}</Link>
+                <Link href={`/app/collection/binders/${t.id}`} className="binder-name"><b>{t.name}</b>{t.builtIn && <span className="binder-badge">Built in</span>}{t.set && <span className="binder-badge set">Set</span>}</Link>
               )}
               <div className="small muted">{t.cards} {t.cards === 1 ? "card" : "cards"} · <span className="sensitive">{money(t.value)}</span></div>
               {!t.loose && !t.builtIn && renaming !== t.id && (

@@ -384,15 +384,15 @@ export async function listBinders(userId) {
   return db.select().from(binders).where(eq(binders.userId, userId)).orderBy(asc(binders.id));
 }
 
-export async function createBinder(userId, name) {
+export async function createBinder(userId, name, setName = null) {
   await assertUnlocked(userId); // collection lock (lib/collection-lock.js)
   if (isDemo(userId)) {
     const d = demoCollection();
-    const row = { id: d.nextId++ + 5000, userId, name, createdAt: new Date() };
+    const row = { id: d.nextId++ + 5000, userId, name, setName, createdAt: new Date() };
     d.binders.push(row);
     return row;
   }
-  const [row] = await db.insert(binders).values({ userId, name }).returning();
+  const [row] = await db.insert(binders).values({ userId, name, setName }).returning();
   return row;
 }
 

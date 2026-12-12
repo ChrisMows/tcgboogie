@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { appraisePhoto, appraiserReady } from "@/lib/appraise";
-import { catalogLive, getProduct, liveLookupCount } from "@/lib/catalog";
+import { catalogLive, getProduct, listSets, liveLookupCount } from "@/lib/catalog";
+import { setLabel } from "@/lib/sets";
 import { importListingSale, searchWithRequests, submitRequest } from "@/lib/card-requests";
 import { canGrade, marketValue, nmPrice, printingInSearch, validateItem } from "@/lib/collection";
 import { discordAdmins } from "@/lib/admin-alerts";
@@ -397,6 +398,23 @@ export async function addBinder(name) {
   const clean = cleanName(name);
   if (!clean) return { ok: false, error: "Give the binder a name." };
   const b = await store.createBinder(user.id, clean);
+  refresh();
+  return { ok: true, id: b.id };
+}
+
+/**
+ * A set binder (Sets → Make a binder): every card in the set, in order, with your copies in their pockets and empty
+ * pockets for the rest (lib/binder-view.js). One per set: asking again returns the one you have. Returns { ok, id }.
+ */
+export async function makeSetBinder(setName) {
+  const user = await requireUser();
+  if (await collectionLocked(user.id)) return lockedResult();
+  const name = String(setName || "").slice(0, 120);
+  const sets = await listSets().catch(() => []);
+  if (!sets.some((s) => s.name === name)) return { ok: false, error: "That set isn't in the catalog." };
+  const had = (await store.listBinders(user.id)).find((b) => b.setName === name);
+  if (had) return { ok: true, id: had.id };
+  const b = await store.createBinder(user.id, cleanName(setLabel(name).name) || cleanName(name), name);
   refresh();
   return { ok: true, id: b.id };
 }

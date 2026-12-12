@@ -114,6 +114,10 @@ export const binders = pgTable("binder", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  // A set binder (Sets → Make a binder): every card in this set, in number order, the member's copies in their pockets
+  // and empty pockets for the rest. Filled from the collection, not by binder_id, so it takes no cards out of other
+  // binders and isn't offered in the "Add to binder" pickers. Null = an ordinary binder.
+  setName: text("set_name"),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 });
 

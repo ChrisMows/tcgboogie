@@ -2,6 +2,7 @@ import { eraOf, setLabel } from "@/lib/sets";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SetGrid from "@/components/SetGrid";
+import SetBinderButton from "@/components/SetBinderButton";
 import CardRequest from "@/components/CardRequest";
 import SetSealed from "@/components/SetSealed";
 import SetFacts from "@/components/SetFacts";
@@ -30,10 +31,11 @@ export default async function SetPage({ params, searchParams }) {
   const set = topps ? { name, series: "Topps", releaseDate: `${topps.year}-06-01` } : tcg || sets.find((s) => s.name === name);
   if (!set) notFound();
   if (!tcg && !await allow("setLoad", user.id)) return <div className="notice warn">{SLOW_DOWN}</div>;
-  const [serviceCards, items, watches, added] = await Promise.all([
+  const [serviceCards, items, watches, added, binders] = await Promise.all([
     topps ? toppsSetCards(name) : tcg ? tcg.game.setCards(name) : getSetCards(name).catch(() => null), store.listItems(user.id), store.listWatches(user.id),
-    topps || tcg ? [] : memberCardsInSet(name),
+    topps || tcg ? [] : memberCardsInSet(name), store.listBinders(user.id),
   ]);
+  const setBinder = binders.find((b) => b.setName === name);
   // Cards members added to this set that the price service doesn't list (no prices) come after the service's cards.
   const cards = serviceCards && [...serviceCards, ...added.filter((m) => !serviceCards.some((c) => c.id === m.id))];
   const owned = ownedCounts(items);
@@ -58,6 +60,8 @@ export default async function SetPage({ params, searchParams }) {
           <div className="crumbs"><Link href="/app/collection">Collection</Link> / <Link href="/app/collection/sets">Sets</Link> / {setLabel(name).name}</div>
           <h1>{setLabel(name).name}</h1>
           <p>{topps ? `Topps Pokémon cards, ${topps.year} · not part of the Pokémon TCG` : tcg ? [tcg.code, tcg.series].filter(Boolean).join(" · ") : [setLabel(name).code, eraOf(set) + " era"].filter(Boolean).join(" · ") || "Tap a card to add it to your collection."}</p>
+          {!topps && !tcg && <div className="set-binder-row"><SetBinderButton setName={name} binderId={setBinder?.id} />
+            {!setBinder && <span className="small muted">Every card in the set, in order: yours in their pockets, empty pockets for the rest.</span>}</div>}
         </div>
       </div>
 

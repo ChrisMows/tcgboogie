@@ -3550,8 +3550,16 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .bb-pocket.empty { cursor: default; }
 .bb-pocket:not(.empty):hover { border-color: rgba(211, 255, 102, 0.45); }
 .bb-pocket.picked { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(211, 255, 102, 0.35); }
-.bb-pocket .thumb { width: 100% !important; min-width: 0 !important; height: 100%; object-fit: contain; }
-.bb-pocket .slab { width: 82% !important; min-width: 0 !important; margin: 0 auto; }
+/* Every pocket's card the same size: a slab fills the pocket's height, and raw cards, sealed promos and sealed product
+   get the same width as a slab, centred, so a page of mixed raw and graded cards lines up. */
+.bb-fit { width: 76%; display: block; }
+.bb-fit > .thumb, .bb-fit > .slab, .bb-fit > .sealed-wrap { width: 100% !important; min-width: 0 !important; height: auto; margin: 0 auto; }
+.bb-fit > img.thumb { aspect-ratio: 63 / 88; object-fit: contain; }
+.bb-fit > .ph.thumb, .bb-fit > .thumb:not(img):not(.sealed-wrap) { aspect-ratio: 63 / 88; }
+.bb-pocket.missing .bb-fit { opacity: 0.55; filter: grayscale(0.85) brightness(0.55); transition: filter 0.2s, opacity 0.2s; }
+.bb-pocket.missing:hover .bb-fit { opacity: 0.9; filter: none; }
+.bb-missing-num { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); font: 700 12px var(--font-head), sans-serif; color: rgba(255, 255, 255, 0.75);
+  background: rgba(0, 0, 0, 0.55); padding: 1px 7px; border-radius: 999px; pointer-events: none; }
 .bb-pocket .qty-badge { top: 6px; right: 6px; z-index: 1; }
 /* The turning page: the old page on its front, the new one on its back, hinged on the spine. */
 .bb-leaf { position: absolute; top: var(--pad); bottom: var(--pad); transform-style: preserve-3d; animation-timing-function: cubic-bezier(0.45, 0.05, 0.3, 1); animation-fill-mode: forwards; z-index: 3; }
@@ -3623,3 +3631,20 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .sale-share-link input { flex: 1; min-width: 0; }
 .sale-share-form { margin: 12px 0; }
 .sale-share-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+.sale-tr.missing { color: var(--muted); }
+.sale-tr.missing .sale-card .thumb { filter: grayscale(0.85) brightness(0.6); }
+.sale-tr.missing .sale-value { font-weight: 400; }
+.sale-hide-missing { margin: 0; font-size: 13px; }
+.sale-card a { color: inherit; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sale-card a:hover { color: var(--accent); }
+
+/* Binder page: Binder / List switch, set binders. */
+.seg a { font-size: 14px; padding: 8px 16px; color: var(--muted); border-right: 1px solid var(--border); text-decoration: none; }
+.seg a:last-child { border-right: 0; }
+.seg a.on { background: rgba(211, 255, 102, 0.12); color: var(--accent); }
+.binder-view-seg { margin: 0 0 16px; }
+.binder-head-sub { display: block; text-align: right; margin-top: 2px; }
+.binder-badge.set { background: rgba(120, 170, 255, 0.14); color: #9cc2ff; border-color: rgba(120, 170, 255, 0.35); }
+.set-binder-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
+.set-binder-btn { display: inline-flex; align-items: center; gap: 8px; }

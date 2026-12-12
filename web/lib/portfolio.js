@@ -101,5 +101,7 @@ export async function loadCollection(user) {
     store.recordSnapshot(user.id, Math.round(summary.value * 100) / 100, Math.round(summary.cost * 100) / 100),
   ]);
   const snapshots = (await store.listSnapshots(user.id)).map((s) => ({ day: String(s.day).slice(0, 10), value: s.value, cost: s.cost }));
-  return { items: enriched, owned, wishlist: enriched.filter((it) => it.list === "wishlist"), binders, prefs, products, summary, snapshots };
+  // Set binders fill themselves from the set (lib/binder-view.js), so the "Add to binder" pickers get ordinary binders only.
+  return { items: enriched, owned, wishlist: enriched.filter((it) => it.list === "wishlist"), binders: binders.filter((b) => !b.setName),
+    setBinders: binders.filter((b) => b.setName), prefs, products, summary, snapshots };
 }

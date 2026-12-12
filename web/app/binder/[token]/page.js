@@ -61,7 +61,7 @@ export default async function SharedBinder({ params }) {
         <div>
           <span className="sale-kicker">For sale · from {s.owner}</span>
           <h1>{s.title}</h1>
-          <p className="sale-count">{s.cards.toLocaleString("en-US")} card{s.cards === 1 ? "" : "s"}{s.rows.length !== s.cards ? ` · ${s.rows.length} different` : ""}</p>
+          <p className="sale-count">{s.cards.toLocaleString("en-US")} card{s.cards === 1 ? "" : "s"}{s.set ? ` · ${s.set.have} of ${s.set.total} in the set` : s.rows.length !== s.cards ? ` · ${s.rows.length} different` : ""}</p>
         </div>
         <div className="sale-head-right">
           <CopyLink text={`${SITE}/binder/${token}`} className="btn sm sale-copy" />
@@ -79,7 +79,7 @@ export default async function SharedBinder({ params }) {
       {s.share.note && <p className="sale-note"><b>From {s.owner}:</b> {s.share.note}</p>}
 
       {s.rows.length ? (
-        <SaleBinder rows={s.rows} showValues={s.share.showValues} />
+        <SaleBinder slots={s.slots} showValues={s.share.showValues} />
       ) : (
         <div className="panel empty-state">No cards in here yet.</div>
       )}

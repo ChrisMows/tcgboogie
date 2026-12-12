@@ -366,7 +366,7 @@ export default async function CardPage({ params, searchParams }) {
         <div className="card-hero-side">
           {deal && <DealBox deal={deal} premium={Boolean(user.plan.liveFeed)} />}
           {quick && <DealQuickCheck deal={deal} listingHref={quick.listing.href} soldHref={quick.sold.href} affiliate={quick.listing.affiliate || quick.sold.affiliate} />}
-          <CardActions product={p} mine={mine} binders={binders} watch={watch ? { id: watch.id, mode: watch.mode, target: targetPrice(watch), status: watch.status } : null}
+          <CardActions product={p} mine={mine} binders={binders.filter((b) => !b.setName)} watch={watch ? { id: watch.id, mode: watch.mode, target: targetPrice(watch), status: watch.status } : null}
             plan={user.plan} price={now} dealFilter={dealFilter} filterHref={filterHref} />
         </div>
       </div>

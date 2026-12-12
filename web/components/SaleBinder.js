@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import CardThumb from "@/components/CardThumb";
 import { money, pct } from "@/lib/collection";
 
@@ -24,18 +25,26 @@ export function CopyLink({ text, className = "btn sm" }) {
   );
 }
 
-/** One page: 9 pockets, a card in each (slabs, sealed promos and sealed product drawn as they are), empty sleeves after. */
-function Page({ cards, side, onPick, picked }) {
-  const pockets = Array.from({ length: PER_PAGE }, (_, i) => cards?.[i] || null);
+/**
+ * One page: 9 pockets, a card in each (slabs, sealed promos and sealed product drawn as they are, all the same size),
+ * then empty sleeves. A set binder's missing cards sit in their pockets greyed out, like the set page.
+ */
+function Page({ slots, side, onPick, picked }) {
+  const pockets = Array.from({ length: PER_PAGE }, (_, i) => slots?.[i] || null);
   return (
     <div className={`bb-page ${side || ""}`}>
-      {pockets.map((r, i) => (r ? (
-        <button key={r.id} type="button" className={`bb-pocket ${picked === r.id ? "picked" : ""}`} onClick={() => onPick?.(r.id)}
-          title={`${r.name}${r.cell?.main ? ` · ${r.cell.main}` : ""}`} aria-label={`${r.name}, ${r.cell?.main || ""}. Show its details`}>
-          <CardThumb item={r} width={150} />
-          {r.quantity > 1 && <span className="qty-badge">×{r.quantity}</span>}
-        </button>
-      ) : <span key={`e${i}`} className="bb-pocket empty" aria-hidden="true" />))}
+      {pockets.map((slot, i) => {
+        if (!slot) return <span key={`e${i}`} className="bb-pocket empty" aria-hidden="true" />;
+        const r = slot.show;
+        return (
+          <button key={slot.key} type="button" className={`bb-pocket ${slot.missing ? "missing" : ""} ${picked === slot.key ? "picked" : ""}`} onClick={() => onPick?.(slot)}
+            title={`${r.name}${slot.missing ? " · not owned" : r.cell?.main ? ` · ${r.cell.main}` : ""}`} aria-label={`${r.name}, ${slot.missing ? "not owned" : r.cell?.main || ""}. Show its details`}>
+            <span className="bb-fit"><CardThumb item={slot.missing ? { ...r, kind: "raw", sealedPromo: false } : r} width={150} /></span>
+            {r.quantity > 1 && <span className="qty-badge">×{r.quantity}</span>}
+            {slot.missing && r.number && r.image && <span className="bb-missing-num">#{String(r.number).split("/")[0].replace(/^0+(?=\d)/, "")}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -45,12 +54,15 @@ function Page({ cards, side, onPick, picked }) {
  * table below: the cards on the open pages, or all of them. Tap a card to find it in the table. Arrows, the keyboard
  * and swipes turn the pages; "Jump to page" goes straight there.
  */
-export default function SaleBinder({ rows, showValues }) {
+export default function SaleBinder({ slots, showValues, owner = false }) {
   const pages = useMemo(() => {
     const out = [];
-    for (let i = 0; i < rows.length; i += PER_PAGE) out.push(rows.slice(i, i + PER_PAGE));
+    for (let i = 0; i < slots.length; i += PER_PAGE) out.push(slots.slice(i, i + PER_PAGE));
     return out.length ? out : [[]];
-  }, [rows]);
+  }, [slots]);
+  const rows = useMemo(() => slots.flatMap((sl) => sl.rows), [slots]);
+  const hasMissing = slots.some((sl) => sl.missing);
+  const [hideMissing, setHideMissing] = useState(false);
   const [twoUp, setTwoUp] = useState(true);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 860px)");
@@ -116,20 +128,22 @@ export default function SaleBinder({ rows, showValues }) {
   const lastPage = Math.min(pages.length, first + per);
   const pageLabel = per === 2 && lastPage > first + 1 ? `Pages ${first + 1}–${lastPage}` : `Page ${first + 1}`;
 
-  const onPick = (id) => {
-    setPicked(id);
+  const onPick = (slot) => {
+    setPicked(slot.key);
     setScope("spread");
-    setTimeout(() => document.getElementById(`sale-row-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 30);
+    setTimeout(() => document.getElementById(`sale-row-${slot.rows[0].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 30);
   };
+  const pickedIds = new Set((slots.find((sl) => sl.key === picked)?.rows || []).map((r) => r.id));
 
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const tableRows = scope === "spread" ? pages.slice(first, first + per).flat()
-    : rows.filter((r) => words.every((w) => `${r.name} ${r.setName || ""} ${r.number || ""} ${r.cell?.main || ""}`.toLowerCase().includes(w)));
+  const tableRows = (scope === "spread" ? pages.slice(first, first + per).flat().flatMap((sl) => sl.rows)
+    : rows.filter((r) => words.every((w) => `${r.name} ${r.setName || ""} ${r.number || ""} ${r.cell?.main || ""}`.toLowerCase().includes(w))))
+    .filter((r) => !(hideMissing && r.missing));
 
   const csv = () => {
     const esc = (v) => (v === null || v === undefined ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
     const head = ["Card", "Set", "Number", "Grade / condition", "Cert", "Qty", ...(showValues ? ["Market value each", "30-day change"] : [])];
-    const lines = rows.map((r) => [r.name, r.setName, r.number, [r.cell?.main, r.cell?.sub].filter(Boolean).join(" "), r.certNumber, r.quantity,
+    const lines = rows.filter((r) => !r.missing).map((r) => [r.name, r.setName, r.number, [r.cell?.main, r.cell?.sub].filter(Boolean).join(" "), r.certNumber, r.quantity,
       ...(showValues ? [r.value ?? "", r.change30 === null ? "" : `${(r.change30 * 100).toFixed(1)}%`] : [])].map(esc).join(","));
     const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "collection.csv" });
@@ -141,13 +155,13 @@ export default function SaleBinder({ rows, showValues }) {
       <div className="bb-stage">
         <button type="button" className="bb-arrow prev" aria-label="Previous pages" disabled={spread === 0} onClick={() => go(spread - 1)}>‹</button>
         <div className={`bb-book ${twoUp ? "two" : "one"}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} aria-label={`${pageLabel} of ${pages.length}`}>
-          <Page cards={left} side="left" onPick={onPick} picked={picked} />
+          <Page slots={left} side="left" onPick={onPick} picked={picked} />
           {twoUp && <span className="bb-spine" aria-hidden="true" />}
-          {twoUp && <Page cards={right} side="right" onPick={onPick} picked={picked} />}
+          {twoUp && <Page slots={right} side="right" onPick={onPick} picked={picked} />}
           {leaf && (
             <div className={`bb-leaf ${leaf.cls}`} style={{ animationDuration: `${FLIP_MS}ms` }} aria-hidden="true">
-              <div className="bb-leaf-face front"><Page cards={leaf.front} side={leaf.frontSide} /></div>
-              <div className="bb-leaf-face back">{leaf.back ? <Page cards={leaf.back} side={leaf.backSide} /> : <div className="bb-page blank" />}</div>
+              <div className="bb-leaf-face front"><Page slots={leaf.front} side={leaf.frontSide} /></div>
+              <div className="bb-leaf-face back">{leaf.back ? <Page slots={leaf.back} side={leaf.backSide} /> : <div className="bb-page blank" />}</div>
             </div>
           )}
         </div>
@@ -167,6 +181,9 @@ export default function SaleBinder({ rows, showValues }) {
         <div className="sale-table-head">
           <h2>{scope === "spread" ? "Cards on these pages" : "All cards"}</h2>
           <div className="sale-table-tools">
+            {hasMissing && (
+              <label className="check small sale-hide-missing"><input type="checkbox" checked={hideMissing} onChange={(e) => setHideMissing(e.target.checked)} /> Hide missing</label>
+            )}
             {scope === "all" && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, set or grade" aria-label="Search the cards" />}
             <div className="seg" role="group" aria-label="Which cards">
               <button type="button" className={scope === "spread" ? "on" : ""} onClick={() => setScope("spread")}>{twoUp ? "Current spread" : "This page"}</button>
@@ -183,15 +200,16 @@ export default function SaleBinder({ rows, showValues }) {
             <span role="columnheader">Check it</span>
           </div>
           {tableRows.map((r) => (
-            <div key={r.id} id={`sale-row-${r.id}`} className={`sale-tr ${picked === r.id ? "picked" : ""} ${showValues ? "" : "no-values"}`} role="row">
-              <span className="sale-card" role="cell"><CardThumb item={r} width={34} /><b>{r.name.replace(/\s*\(.*\)$/, "")}</b></span>
+            <div key={r.id} id={`sale-row-${r.id}`} className={`sale-tr ${pickedIds.has(r.id) ? "picked" : ""} ${r.missing ? "missing" : ""} ${showValues ? "" : "no-values"}`} role="row">
+              <span className="sale-card" role="cell"><CardThumb item={r.missing ? { ...r, kind: "raw" } : r} width={34} />
+                {owner && !r.missing ? <Link href={`/app/cards/${encodeURIComponent(r.productId)}`}><b>{r.name.replace(/\s*\(.*\)$/, "")}</b></Link> : <b>{r.name.replace(/\s*\(.*\)$/, "")}</b>}</span>
               <span role="cell" data-label="Set">{r.setName || "—"}</span>
               <span role="cell" data-label="Card no.">{r.number || "—"}</span>
               <span role="cell" data-label="Grade / Condition">
                 {r.cell?.graded ? <span className="grade-pill"><b>{r.cell.main}</b>{r.cell.sub && <i>{r.cell.sub}</i>}</span> : <>{r.cell?.main}{r.cell?.sub ? <span className="muted"> · {r.cell.sub}</span> : null}</>}
                 {r.certNumber && <span className="small muted sale-cert">Cert {r.certNumber}</span>}
               </span>
-              <span role="cell" data-label="Qty">{r.quantity}</span>
+              <span role="cell" data-label="Qty">{r.missing ? "—" : r.quantity}</span>
               {showValues && (
                 <>
                   <span role="cell" data-label="Market value" className={`sale-value ${r.own ? "own-value" : ""}`} title={r.own ? "The seller's own value: no market price for this one" : undefined}>
