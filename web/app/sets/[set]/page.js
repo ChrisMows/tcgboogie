@@ -10,10 +10,9 @@ import { eraOf, setLabel } from "@/lib/sets";
 import { toppsSetByName, toppsSetCards } from "@/lib/topps";
 import { tcgGameOfSet, tcgSetByName } from "@/lib/tcg-games";
 import SortPicker from "@/components/SortPicker";
-import SetSealed from "@/components/SetSealed";
 import SetFacts from "@/components/SetFacts";
 import { setSealedPriced } from "@/lib/sealed-contents";
-import { readSort, shortName, sortSetCards } from "@/lib/set-sort";
+import { readSort, setPrice, shortName, sortSetCards } from "@/lib/set-sort";
 
 const SITE = (process.env.AUTH_URL || "https://tcgboogie.com").replace(/\/$/, "");
 const nameOf = async (params) => decodeURIComponent((await params).set).slice(0, 120);
@@ -63,7 +62,9 @@ export default async function PublicSet({ params, searchParams }) {
   const cardHref = (id) => (user ? `/app/cards/${id}` : `/login?next=${encodeURIComponent(`/app/cards/${id}`)}`);
   const top = (cards || []).filter((c) => nmPrice(c)).sort((a, b) => nmPrice(b) - nmPrice(a)).slice(0, 3);
   // Sealed products with TCGplayer's market price: free to show (Pokémon from TCGCSV, Star Wars and Lorcana saved daily).
+  // They're tiles in the grid like the cards: first in number order, by their market price for the price sort.
   const sealed = topps ? null : tcg ? await tcg.game.setCards(name, { sealed: true }).catch(() => null) : await setSealedPriced(name);
+  const tiles = cards ? sortSetCards([...(sealed || []).filter((p) => !cards.some((c) => c.id === p.id)).map((p) => ({ ...p, type: "sealed" })), ...cards], sort.field, sort.dir) : cards;
 
   return (
     <div className="wrap" style={{ paddingTop: 24, paddingBottom: 40 }}>
@@ -96,14 +97,14 @@ export default async function PublicSet({ params, searchParams }) {
               </div>
               <div className="pub-set-sort"><SortPicker url field={sort.field} dir={sort.dir} /></div>
               <ul className="pub-set-grid">
-                {cards.map((c) => {
-                  const price = nmPrice(c);
+                {tiles.map((c) => {
+                  const price = setPrice(c);
                   return (
                     <li key={c.id}>
                       <Link href={cardHref(c.id)} title={c.name}>
                         <CardThumb item={c} width={150} />
                         <span className="pub-set-name">{shortName(c.name)}</span>
-                        <span className="small muted">{[c.number ? `#${c.number}` : null, c.rarity].filter(Boolean).join(" · ")}</span>
+                        <span className="small muted">{c.type === "sealed" ? "Sealed" : [c.number ? `#${c.number}` : null, c.rarity].filter(Boolean).join(" · ")}</span>
                         <b>{price ? cardMoney(price) : <span className="muted small">No price yet</span>}</b>
                       </Link>
                     </li>
@@ -114,13 +115,6 @@ export default async function PublicSet({ params, searchParams }) {
             </>
           )}
 
-      {sealed?.length > 0 && (
-        <section className="panel pub-set-sealed" id="sealed">
-          <h2>Sealed products</h2>
-          <SetSealed items={sealed} hrefFor={cardHref} />
-          <p className="hint" style={{ marginBottom: 0 }}>Market prices from TCGplayer, updated once a day.{user ? " Open a product to add it to your collection, wishlist it, or set a price alert." : ""}</p>
-        </section>
-      )}
     </div>
   );
 }

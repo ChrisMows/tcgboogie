@@ -7,12 +7,18 @@ import { useRouter } from "next/navigation";
 import CardThumb from "@/components/CardThumb";
 import { useToast } from "@/components/Toast";
 import { quickAdd, removeFromWishlist, removeOneCopy, watchProduct } from "@/app/app/collection/actions";
-import { money, nmPrice } from "@/lib/collection";
+import { money } from "@/lib/collection";
 import SortPicker from "@/components/SortPicker";
-import { sortSetCards } from "@/lib/set-sort";
+import { setPrice, sortSetCards } from "@/lib/set-sort";
 
 const short = (name) => name.replace(/\s*\(.*\)$/, "");
-/** Every card in a set. Tap a missing card to add a Near Mint copy; owned cards get a − / + stepper. */
+const sealedP = (c) => c.type === "sealed";
+// "#25" for a card, "Sealed" for a sealed product.
+const numLabel = (c) => (sealedP(c) ? "Sealed" : `#${String(c.number || "").split("/")[0].replace(/^0+(?=\d)/, "")}`);
+/**
+ * Every card in a set, and its sealed products as tiles in with them (first in number order). Tap a missing one to add
+ * it (a Near Mint copy of a card); owned ones get a − / + stepper.
+ */
 export default function SetGrid({ cards, owned: ownedInit, wished: wishedInit, watched: watchedInit, isDemo }) {
   const router = useRouter();
   const [owned, setOwned] = useState(ownedInit);
@@ -38,7 +44,7 @@ export default function SetGrid({ cards, owned: ownedInit, wished: wishedInit, w
       const r = await quickAdd(c.id);
       if (!r.ok) { setOwned((o) => ({ ...o, [c.id]: Math.max(0, (o[c.id] || 1) - 1) })); return toastShow(r.error, null, "bad"); }
       revealCard(r.reveal);
-      toastShow(`Added ${short(c.name)} #${String(c.number).split("/")[0].replace(/^0+(?=\d)/, "")}${r.value ? ` · ${money(r.value)}` : ""}`, { label: "Undo", onClick: () => remove(c, true) });
+      toastShow(`Added ${short(c.name)}${sealedP(c) ? "" : ` ${numLabel(c)}`}${r.value ? ` · ${money(r.value)}` : ""}`, { label: "Undo", onClick: () => remove(c, true) });
       router.refresh();
     });
   }
@@ -89,13 +95,13 @@ export default function SetGrid({ cards, owned: ownedInit, wished: wishedInit, w
         </div>
         <SortPicker field={sort.field} dir={sort.dir} onChange={setSort} />
       </div>
-      <p className="hint" style={{ marginTop: -6 }}>Tap a card to add a Near Mint copy. Graded or a different condition? Open the card with ↗.</p>
+      <p className="hint" style={{ marginTop: -6 }}>Tap a card to add a Near Mint copy, or a sealed product to add it. Graded or a different condition? Open the card with ↗.</p>
 
       <div className="set-cards">
         {list.map((c) => {
           const n = owned[c.id] || 0;
           return (
-            <div key={c.id} className={`set-tile ${n ? "owned" : "missing"}`}>
+            <div key={c.id} className={`set-tile ${n ? "owned" : "missing"} ${sealedP(c) ? "sealed" : ""}`}>
               <button type="button" className="set-tile-art" onClick={() => add(c)} aria-label={n ? `Add another ${c.name}` : `I own ${c.name}`}>
                 <CardThumb item={c} width={140} />
                 {!n && <span className="tap-hint">+ I own this</span>}
@@ -104,10 +110,10 @@ export default function SetGrid({ cards, owned: ownedInit, wished: wishedInit, w
               <button type="button" className={`heart ${wished.has(c.id) ? "on" : ""}`} onClick={() => toggleWish(c)}
                 aria-pressed={wished.has(c.id)} aria-label={wished.has(c.id) ? "Remove from wishlist" : "Add to wishlist"} title="Wishlist">{wished.has(c.id) ? "♥" : "♡"}</button>
               <div className="set-tile-info">
-                <span className="small muted">#{String(c.number || "").split("/")[0].replace(/^0+(?=\d)/, "")}</span>
+                <span className="small muted">{numLabel(c)}</span>
                 <Link href={`/app/cards/${c.id}`} className="set-tile-name" title={c.name}>{short(c.name)}</Link>
                 <div className="set-tile-foot">
-                  <b>{money(nmPrice(c))}</b>
+                  <b>{money(setPrice(c))}</b>
                   {n ? (
                     <span className="stepper xs">
                       <button type="button" onClick={() => remove(c)} aria-label="One fewer">−</button>

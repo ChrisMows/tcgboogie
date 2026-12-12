@@ -40,7 +40,7 @@ export default function BinderTab({ binders, setBinders = [], items, shares = []
     { id: GRADING_BINDER.id, name: GRADING_BINDER.name, builtIn: true, ...summary(items.filter((it) => it.forGrading)) },
     ...binders.map((b) => ({ id: b.id, name: b.name, ...summary(items.filter((it) => it.binderId === b.id)) })),
     // Set binders (Sets → Make a binder) hold every card from their set you own, wherever else they are.
-    ...setBinders.map((b) => ({ id: b.id, name: b.name, set: true, ...summary(items.filter((it) => it.setName === b.setName && it.productType !== "sealed")) })),
+    ...setBinders.map((b) => ({ id: b.id, name: b.name, set: true, ...summary(items.filter((it) => it.setName === b.setName)) })),
     ...(loose.length ? [{ id: "none", name: "Not in a binder", loose: true, ...summary(loose) }] : []),
   ];
 

@@ -39,16 +39,24 @@ const numParts = (c) => {
   return [n.replace(/\d/g, ""), Number.isFinite(d) ? d : 1e9];
 };
 const byNumber = (a, b) => { const [pa, na] = numParts(a), [pb, nb] = numParts(b); return pa.localeCompare(pb) || na - nb; };
+// Sealed products sit in a set's grid like its cards: first in card-number order (they have no number), each by its
+// own market price, in with the cards for the other sorts.
+const isSealed = (c) => c.type === "sealed" || c.productType === "sealed";
+/** A tile's price: a card's Near Mint, a sealed product's market. */
+export const setPrice = (c) => (isSealed(c) ? c.prices?.market ?? c.prices?.low ?? null : nmPrice(c));
 // Pokémon names end in " - 025/165" (left out); Star Wars names keep their subtitle ("Darth Vader - Commanding").
 export const shortName = (n) => String(n || "").replace(/\s+-\s+\S*\d\S*$/, "");
 
-/** A sorted copy. Cards with no price (or no number) go last whichever way the list runs. */
+/**
+ * A sorted copy. Cards with no price (or no number) go last whichever way the list runs; sealed products come first in
+ * number order (by name), either way.
+ */
 export function sortSetCards(cards, field, dir) {
   const sign = dir === "desc" ? -1 : 1;
   const cmp = {
-    number: (a, b) => sign * byNumber(a, b),
+    number: (a, b) => (isSealed(b) - isSealed(a)) || (isSealed(a) ? a.name.localeCompare(b.name) : sign * byNumber(a, b)),
     price: (a, b) => {
-      const pa = nmPrice(a), pb = nmPrice(b);
+      const pa = setPrice(a), pb = setPrice(b);
       if (pa == null || pb == null) return (pa == null) - (pb == null) || byNumber(a, b);
       return sign * (pa - pb) || byNumber(a, b);
     },

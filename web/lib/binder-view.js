@@ -2,6 +2,8 @@ import "server-only";
 import { gradeName, itemLabel, marketValue, nmPrice, unitValue } from "@/lib/collection";
 import { cardSearchQuery, ebaySearch } from "@/lib/ebay-link";
 import { getSetCards } from "@/lib/catalog";
+import { toppsSetByName, toppsSetCards } from "@/lib/topps";
+import { tcgSetByName } from "@/lib/tcg-games";
 import { gradeWords } from "@/components/CardThumb";
 
 // The binder view (components/SaleBinder.js): a member's copies as binder pockets with a details table below. Used by
@@ -67,29 +69,59 @@ export function copySlots(rows) {
 }
 
 /**
- * A set binder's pockets: every card in the set in number order, the member's copies of it in its pocket (the best
- * one shows, the count on its badge) and an empty pocket for each card they don't have. Copies from the set that the
- * set list doesn't include (a card added since) come at the end. savedOnly: no price-service credits (shared pages).
+ * Any game's set, by its full name: { game: "pokemon" | "topps" | "tcg" } or null for a name that isn't a set.
+ * Topps and the TCGCSV games (Star Wars, Lorcana) come with the code or a free daily copy; Pokémon is checked by the
+ * caller against listSets (lib/catalog.js).
+ */
+export async function setKind(setName) {
+  if (toppsSetByName(setName)) return "topps";
+  if (await tcgSetByName(setName).catch(() => null)) return "tcg";
+  return "pokemon";
+}
+
+/** A set's cards in number order, from whichever game it belongs to (sealed products left out). */
+async function setCardList(setName, savedOnly) {
+  if (toppsSetByName(setName)) return toppsSetCards(setName);
+  const tcg = await tcgSetByName(setName).catch(() => null);
+  if (tcg) return (await tcg.game.setCards(setName)) || null;
+  return getSetCards(setName, { savedOnly });
+}
+
+const numKey = (c) => { const n = String(c.number || "").split("/")[0]; const d = parseInt(n.replace(/\D/g, ""), 10); return [n.replace(/\d/g, ""), Number.isFinite(d) ? d : 1e9]; };
+const byNumber = (a, b) => { const [pa, na] = numKey(a), [pb, nb] = numKey(b); return pa.localeCompare(pb) || na - nb; };
+const sealedRow = (r) => r.kind === "sealed" || r.productType === "sealed";
+
+/**
+ * A set binder's pockets: sealed products the member owns from the set first, then every card in the set in number
+ * order, the member's copies of it in its pocket (the best one shows, the count on its badge) and an empty pocket for
+ * each card they don't have. Copies from the set that the set list doesn't include (a card added since) come after.
+ * Works for every game (Pokémon, Topps, Star Wars, Lorcana). savedOnly: no price-service credits (shared pages).
  * Returns { slots, have, total, toComplete } or null when the set didn't load.
  */
 export async function setSlots(setName, rows, { savedOnly = false } = {}) {
-  const cards = await getSetCards(setName, { savedOnly }).catch(() => null);
+  const cards = (await setCardList(setName, savedOnly).catch(() => null))?.filter((c) => (c.type || "card") !== "sealed");
   if (!cards?.length) return null;
+  cards.sort(byNumber);
   const mine = new Map();
   for (const r of rows) mine.set(r.productId, [...(mine.get(r.productId) || []), r]);
-  const slots = cards.map((c) => {
+  const pocket = (id, copies) => ({ key: id, show: { ...best(copies), quantity: copies.reduce((n, r) => n + r.quantity, 0) }, rows: copies });
+  // Sealed first, most valuable first (they don't count toward the set's completion).
+  const sealedSlots = [...mine].filter(([, copies]) => copies.every(sealedRow))
+    .map(([id, copies]) => { mine.delete(id); return pocket(id, copies); })
+    .sort((a, b) => (b.show.value ?? 0) - (a.show.value ?? 0));
+  const cardSlots = cards.map((c) => {
     const copies = mine.get(c.id);
     mine.delete(c.id);
     if (!copies) { const r = missingRow(c); return { key: c.id, show: r, rows: [r], missing: true }; }
-    const top = best(copies);
-    return { key: c.id, show: { ...top, quantity: copies.reduce((n, r) => n + r.quantity, 0) }, rows: copies };
+    return pocket(c.id, copies);
   });
-  for (const [id, copies] of mine) slots.push({ key: id, show: { ...best(copies), quantity: copies.reduce((n, r) => n + r.quantity, 0) }, rows: copies });
-  const missing = slots.filter((s) => s.missing);
-  return { slots, have: slots.length - missing.length, total: slots.length, toComplete: missing.reduce((v, s) => v + (s.show.value ?? 0), 0) };
+  for (const [id, copies] of mine) cardSlots.push(pocket(id, copies));
+  const missing = cardSlots.filter((s) => s.missing);
+  return { slots: [...sealedSlots, ...cardSlots], have: cardSlots.length - missing.length, total: cardSlots.length,
+    toComplete: missing.reduce((v, s) => v + (s.show.value ?? 0), 0) };
 }
 
-/** The copies a set binder holds: owned cards from that set (by the set's card list, or by the set name). */
+/** The copies a set binder holds: everything owned from that set, sealed products included. */
 export function inSet(items, setName) {
-  return items.filter((it) => it.list === "owned" && it.setName === setName && (it.productType || "card") !== "sealed");
+  return items.filter((it) => it.list === "owned" && it.setName === setName);
 }
