@@ -9,6 +9,7 @@ import { db, schema } from "@/lib/db";
 export const QUOTAS = {
   photoSearch: { limit: "photoSearchPerMonth", total: "photoSearchTotal", noun: "search-by-picture photos", photos: true },
   appraise: { limit: "appraisePerMonth", noun: "photo appraiser photos", photos: true },
+  pregrade: { limit: "pregradePerMonth", noun: "pre-grades" },
   ebayListing: { limit: "sellPerMonth", noun: "eBay listings" },
 };
 

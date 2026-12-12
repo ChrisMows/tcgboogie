@@ -30,6 +30,8 @@ export const PLANS = {
     photoSearchPerMonth: null, // search-by-picture photos a month (null = no monthly limit)
     photoSearchTotal: 75, // ...or in total, for good: Free gets 75 to try it, then it's Premium (null = none)
     appraisePerMonth: 0, // photo appraiser photos a month
+    preGrade: false, // Pre-grade: photos of one card -> a 1.0-10.0 grade (lib/pregrade.js)
+    pregradePerMonth: 0,
     collectionImport: true, // CSV import from other apps
     tradeAnalyzer: true,
     sellOnEbay: true,
@@ -72,6 +74,8 @@ export const PLANS = {
     photoSearchTotal: null, // no lifetime total: 100 a month
     photoSearchPerMonth: 100, // each photo is a paid Claude call; a photo can hold up to 20 cards
     appraisePerMonth: 100,
+    preGrade: false, // off until it's proven on real cards: admins can use it meanwhile; switch on in Admin → Plans
+    pregradePerMonth: 10, // each card is about $1-2 of Claude Opus
     collectionImport: true,
     tradeAnalyzer: true,
     sellOnEbay: true,
@@ -109,6 +113,7 @@ export const LIMITS = [
   { key: "photoSearchPerMonth", group: "Collection", label: "Search by picture photos a month", min: 0, max: 1000, unlimited: true },
   { key: "photoSearchTotal", group: "Collection", label: "Search by picture photos in total (instead of a month)", help: "Free's lifetime allowance: once it's used, search by picture is Premium. Unlimited = no total, the monthly limit applies.", min: 0, max: 10000, unlimited: true },
   { key: "appraisePerMonth", group: "Collection", label: "Photo appraiser photos a month", min: 0, max: 1000, unlimited: true },
+  { key: "pregradePerMonth", group: "Collection", label: "Pre-grade cards a month", min: 0, max: 500, unlimited: true },
   { key: "sellPerMonth", group: "Collection", label: "Sell on eBay listings a month", min: 0, max: 1000, unlimited: true },
   { key: "trialDays", group: "Billing", label: "Free trial before the first charge", unit: "days", help: "Card required, first subscription only. 0 = no trial.", min: 0, max: 30, unlimited: false, premiumOnly: true },
 ];
@@ -164,6 +169,8 @@ export const FEATURES = [
   { key: "performance", group: "Collection", label: "Collection performance (Home → Performance)", help: "Returns, profit on what members paid, best and worst buys. Without it, the tab shows an invitation to Premium.",
     get: (p) => p.collectionPerformance, set: (p, on) => ({ collectionPerformance: on }) },
   { key: "photoAppraiser", group: "Collection", label: "Card scanner", get: (p) => p.photoAppraiser, set: (p, on) => ({ photoAppraiser: on }) },
+  { key: "preGrade", group: "Collection", label: "Pre-grade (photo grading, 1.0-10.0)", help: "Front and back photos of one card: centering measured, corners, edges and surface examined. About $1-2 of AI per card. Admins can always use it.",
+    get: (p) => p.preGrade, set: (p, on) => ({ preGrade: on }) },
   { key: "photoSearch", group: "Collection", label: "Search by picture", help: "Camera or photo upload in the Add cards search: we read the card and find it.",
     get: (p) => p.photoSearch, set: (p, on) => ({ photoSearch: on }) },
   { key: "tradeAnalyzer", group: "Collection", label: "Trade analyzer", get: (p) => p.tradeAnalyzer, set: (p, on) => ({ tradeAnalyzer: on }) },

@@ -9,6 +9,8 @@ import SetsMenu from "@/components/SetsMenu";
 const PHOTO = "/app/collection/photo";
 const SETS_PAGE = "/app/collection/sets";
 const inCollection = (p) => (p.startsWith("/app/collection") && !p.startsWith(PHOTO) && !p.startsWith(SETS_PAGE)) || p.startsWith("/app/cards");
+const PREGRADE = "/app/pregrade";
+// A fifth entry limits who sees the link (access from lib/tab-access.js): Pre-grade shows once the member's plan has it.
 const LINKS = [
   ["/app/home", "Home", "⌂", (p) => p.startsWith("/app/home")],
   [PHOTO, "Card scanner", "📷", (p) => p.startsWith(PHOTO)],
@@ -17,6 +19,7 @@ const LINKS = [
   ["/app/decks", "Decks", "🃏", (p) => p.startsWith("/app/decks")],
   ["/app/grade-and-flip", "Grade & Flip", "💎", (p) => p.startsWith("/app/grade-and-flip")],
   ["/app/watches", "Price alerts", "🔔", (p) => p.startsWith("/app/watches")],
+  [PREGRADE, "Pre-grade", "🔎", (p) => p.startsWith(PREGRADE), (a) => a.preGrade],
   ["/app/pulls", "Pulls", "🎴", (p) => p.startsWith("/app/pulls")],
   [SETS_PAGE, "Sets", "🗂", (p) => p.startsWith(SETS_PAGE)], // members' Sets (not in the top bar once signed in)
 ];
@@ -49,6 +52,8 @@ const PREMIUM = [
     lock: (a) => (a.plan === "free" ? "More with Premium" : null) },
   { href: "/app/grade-and-flip", label: "Grade & Flip", icon: "🏅", note: "Raw cards worth grading and selling",
     lock: (a) => (a.gradeFlip ? null : "🔒 Ultra") },
+  { href: PREGRADE, label: "Pre-grade", icon: "🔎", note: "Photos in, a grade out, before you pay to grade",
+    lock: () => null, show: (a) => a.preGrade },
   // Free for everyone (Admin → Features can change that); it lives here because the phone bar has no room for a tab.
   { href: "/app/decks", label: "Decks", icon: "🃏", note: "Top tournament decks and what you own of them", lock: () => null },
 ];
@@ -83,7 +88,7 @@ export default function SideNav({ planLabel, premium, isAdmin, access = {}, tabs
   return (
     <aside className="side">
       <nav aria-label="Member">
-        {LINKS.map(([href, label, icon, isOn]) => href === SETS_PAGE ? (
+        {LINKS.filter(([, , , , show]) => !show || show(access)).map(([href, label, icon, isOn]) => href === SETS_PAGE ? (
           // Sets: hover for the newest sets, the eras and All sets, like the header's menu, opening their progress pages.
           <SetsMenu key={href} side sets={recentSets} active={isOn(path)} allHref={SETS_PAGE} setBase={`${SETS_PAGE}/`} />
         ) : (
@@ -148,7 +153,7 @@ function TabBar({ path, isAdmin, access }) {
       {open && (
         <div id="tabbar-premium-menu" className="tabbar-sheet" role="menu" aria-label="Premium features">
           <div className="tabbar-sheet-head">💎 Premium features</div>
-          {PREMIUM.map((f) => {
+          {PREMIUM.filter((f) => !f.show || f.show(access)).map((f) => {
             const on = path.startsWith(f.href);
             const lock = f.lock(access);
             return (

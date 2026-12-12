@@ -43,6 +43,7 @@ export const LIMITS = {
   pinTry: { max: 5, windowMs: 15 * 60 * 1000, persist: true },
   pinTryDay: { max: 20, windowMs: 24 * 60 * 60 * 1000, persist: true },
   pinResetEmail: { max: 3, windowMs: 24 * 60 * 60 * 1000, persist: true }, // "Forgot PIN" emails
+  pregrade: { max: 20, windowMs: 24 * 60 * 60 * 1000, persist: true }, // pre-grades (about $1-2 of Claude Opus each)
   appraise: { max: 40, windowMs: 24 * 60 * 60 * 1000, persist: true }, // photo appraiser photos (about a cent each, plus price lookups)
   // Abuse limits: sign-in emails (each one spends email quota and sending reputation), card pages that buy a price
   // lookup, and site-wide caps so many accounts or IP addresses together can't run up the bill (key "site").
