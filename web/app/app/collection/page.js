@@ -108,9 +108,9 @@ export default async function CollectionPage({ searchParams }) {
         </div>
       )}
       <div className="tabs-row" role="tablist">
-        <Link href="/app/collection" role="tab" aria-selected={tab === "owned"} className={tab === "owned" ? "on" : ""}>Collection <span>{c.owned.length}</span></Link>
-        <Link href="/app/collection?tab=wishlist" role="tab" aria-selected={tab === "wishlist"} className={tab === "wishlist" ? "on" : ""}>♡ Wishlist <span>{c.wishlist.length}</span></Link>
-        <Link href="/app/collection?tab=binders" data-tour="tab-binders" role="tab" aria-selected={tab === "binders"} className={tab === "binders" ? "on" : ""}>▤ Binders <span>{c.binders.length + 1}</span></Link>
+        <Link scroll={false} href="/app/collection" role="tab" aria-selected={tab === "owned"} className={tab === "owned" ? "on" : ""}>Collection <span>{c.owned.length}</span></Link>
+        <Link scroll={false} href="/app/collection?tab=wishlist" role="tab" aria-selected={tab === "wishlist"} className={tab === "wishlist" ? "on" : ""}>♡ Wishlist <span>{c.wishlist.length}</span></Link>
+        <Link scroll={false} href="/app/collection?tab=binders" data-tour="tab-binders" role="tab" aria-selected={tab === "binders"} className={tab === "binders" ? "on" : ""}>▤ Binders <span>{c.binders.length + c.setBinders.length + 1}</span></Link>
       </div>
       {tab === "binders" ? <BinderTab binders={c.binders} setBinders={c.setBinders} items={c.owned} shares={shares.map(({ userId, ...x }) => x)} />
         : <CollectionView key={`${tab}-${startBinder}`} tab={tab} items={list} binders={c.binders} products={c.products} watched={watches.map((w) => w.productId)} isDemo={user.demo}

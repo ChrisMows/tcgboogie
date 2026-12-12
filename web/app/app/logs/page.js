@@ -67,7 +67,7 @@ export default async function Logs({ searchParams }) {
         {TABS.map(([k, label]) => {
           const n = k === "problems" || k === "all" ? (k === "problems" ? badAll : 0) : bad[k] || 0;
           return (
-            <Link key={k} href={k === "all" ? "/app/logs" : `/app/logs?tab=${k}`} className={tab === k ? "on" : ""} role="tab" aria-selected={tab === k}>
+            <Link scroll={false} key={k} href={k === "all" ? "/app/logs" : `/app/logs?tab=${k}`} className={tab === k ? "on" : ""} role="tab" aria-selected={tab === k}>
               {label}{n ? <span className="badge bad log-count" title="Warnings and errors in the last 24 hours">{n}</span> : null}
             </Link>
           );

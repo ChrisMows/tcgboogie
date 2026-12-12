@@ -28,8 +28,8 @@ export default async function DealsPage({ searchParams }) {
         </div>
       </div>
       <div className="tabs-row" role="tablist">
-        <Link href="/app/deals" role="tab" aria-selected={tab === "filters"} className={tab === "filters" ? "on" : ""}>My filters</Link>
-        <Link href="/app/deals?tab=history" role="tab" aria-selected={tab === "history"} className={tab === "history" ? "on" : ""}>History</Link>
+        <Link scroll={false} href="/app/deals" role="tab" aria-selected={tab === "filters"} className={tab === "filters" ? "on" : ""}>My filters</Link>
+        <Link scroll={false} href="/app/deals?tab=history" role="tab" aria-selected={tab === "history"} className={tab === "history" ? "on" : ""}>History</Link>
       </div>
       {tab === "filters" ? <Filters user={user} sp={sp} /> : (
         <>

@@ -44,8 +44,8 @@ export default async function WatchesPage({ searchParams }) {
         </div>
       </div>
       <div className="tabs-row" role="tablist">
-        <Link href="/app/watches" role="tab" aria-selected={tab === "alerts"} className={tab === "alerts" ? "on" : ""}>Alerts <span>{watches.length}</span></Link>
-        <Link href="/app/watches?tab=performance" role="tab" aria-selected={tab === "performance"} className={tab === "performance" ? "on" : ""}>Performance</Link>
+        <Link scroll={false} href="/app/watches" role="tab" aria-selected={tab === "alerts"} className={tab === "alerts" ? "on" : ""}>Alerts <span>{watches.length}</span></Link>
+        <Link scroll={false} href="/app/watches?tab=performance" role="tab" aria-selected={tab === "performance"} className={tab === "performance" ? "on" : ""}>Performance</Link>
       </div>
       {tab === "performance" ? (
         <WatchPerformance watches={watches} listings={listings} plan={user.plan} />

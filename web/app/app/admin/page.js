@@ -68,18 +68,18 @@ export default async function Admin({ searchParams }) {
         <div className="head-actions"><Link href="/app/logs" className="btn sm">📜 Logs</Link></div>
       </div>
       <div className="tabs-row" role="tablist">
-        <Link href="/app/admin" className={tab === "status" ? "on" : ""} role="tab" aria-selected={tab === "status"}>Status</Link>
-        <Link href="/app/admin?tab=members" className={tab === "members" ? "on" : ""} role="tab" aria-selected={tab === "members"}>Members</Link>
-        <Link href="/app/admin?tab=features" className={tab === "features" ? "on" : ""} role="tab" aria-selected={tab === "features"}>Plans</Link>
-        <Link href="/app/admin?tab=requests" className={tab === "requests" ? "on" : ""} role="tab" aria-selected={tab === "requests"}>Requests{await pendingCount() ? <span>{await pendingCount()}</span> : null}</Link>
-        <Link href="/app/admin?tab=ideas" className={tab === "ideas" ? "on" : ""} role="tab" aria-selected={tab === "ideas"}>Ideas{(await ideaCounts()).new ? <span>{(await ideaCounts()).new}</span> : null}</Link>
-        <Link href="/app/admin?tab=sales" className={tab === "sales" ? "on" : ""} role="tab" aria-selected={tab === "sales"}>Social media</Link>
-        <Link href="/app/admin?tab=releases" className={tab === "releases" ? "on" : ""} role="tab" aria-selected={tab === "releases"}>Release emails</Link>
-        <Link href="/app/admin?tab=traffic" className={tab === "traffic" ? "on" : ""} role="tab" aria-selected={tab === "traffic"}>Traffic</Link>
-        <Link href="/app/admin?tab=map" className={tab === "map" ? "on" : ""} role="tab" aria-selected={tab === "map"}>Feature map</Link>
-        <Link href="/app/admin?tab=usage" className={tab === "usage" ? "on" : ""} role="tab" aria-selected={tab === "usage"}>Usage</Link>
-        <Link href="/app/admin?tab=helper" className={tab === "helper" ? "on" : ""} role="tab" aria-selected={tab === "helper"}>Boogie Bot</Link>
-        <Link href="/app/admin?tab=log" className={tab === "log" ? "on" : ""} role="tab" aria-selected={tab === "log"}>Admin log</Link>
+        <Link scroll={false} href="/app/admin" className={tab === "status" ? "on" : ""} role="tab" aria-selected={tab === "status"}>Status</Link>
+        <Link scroll={false} href="/app/admin?tab=members" className={tab === "members" ? "on" : ""} role="tab" aria-selected={tab === "members"}>Members</Link>
+        <Link scroll={false} href="/app/admin?tab=features" className={tab === "features" ? "on" : ""} role="tab" aria-selected={tab === "features"}>Plans</Link>
+        <Link scroll={false} href="/app/admin?tab=requests" className={tab === "requests" ? "on" : ""} role="tab" aria-selected={tab === "requests"}>Requests{await pendingCount() ? <span>{await pendingCount()}</span> : null}</Link>
+        <Link scroll={false} href="/app/admin?tab=ideas" className={tab === "ideas" ? "on" : ""} role="tab" aria-selected={tab === "ideas"}>Ideas{(await ideaCounts()).new ? <span>{(await ideaCounts()).new}</span> : null}</Link>
+        <Link scroll={false} href="/app/admin?tab=sales" className={tab === "sales" ? "on" : ""} role="tab" aria-selected={tab === "sales"}>Social media</Link>
+        <Link scroll={false} href="/app/admin?tab=releases" className={tab === "releases" ? "on" : ""} role="tab" aria-selected={tab === "releases"}>Release emails</Link>
+        <Link scroll={false} href="/app/admin?tab=traffic" className={tab === "traffic" ? "on" : ""} role="tab" aria-selected={tab === "traffic"}>Traffic</Link>
+        <Link scroll={false} href="/app/admin?tab=map" className={tab === "map" ? "on" : ""} role="tab" aria-selected={tab === "map"}>Feature map</Link>
+        <Link scroll={false} href="/app/admin?tab=usage" className={tab === "usage" ? "on" : ""} role="tab" aria-selected={tab === "usage"}>Usage</Link>
+        <Link scroll={false} href="/app/admin?tab=helper" className={tab === "helper" ? "on" : ""} role="tab" aria-selected={tab === "helper"}>Boogie Bot</Link>
+        <Link scroll={false} href="/app/admin?tab=log" className={tab === "log" ? "on" : ""} role="tab" aria-selected={tab === "log"}>Admin log</Link>
       </div>
       {tab === "status" && <Status ping={sp?.ping === "1"} test={sp?.test} why={sp?.why} stripe={sp?.stripe} recap={sp?.recap} backup={sp?.backup} />}
       {tab === "members" && <Members q={sp?.q || ""} userId={sp?.user} done={sp?.done} />}
@@ -507,7 +507,7 @@ async function Ideas({ show = "open", group, ok, emailed, err }) {
       {err && <div className="notice bad">That didn&apos;t save. See Logs.</div>}
       <div className="tabs-row" role="tablist" style={{ marginBottom: 12 }}>
         {views.map(([k, l]) => (
-          <Link key={k} href={`/app/admin?tab=ideas&show=${k}`} role="tab" aria-selected={view === k} className={view === k ? "on" : ""}>
+          <Link scroll={false} key={k} href={`/app/admin?tab=ideas&show=${k}`} role="tab" aria-selected={view === k} className={view === k ? "on" : ""}>
             {l}{k !== "open" && k !== "all" && counts[k] ? <span>{counts[k]}</span> : null}
           </Link>
         ))}
