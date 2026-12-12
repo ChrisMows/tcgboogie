@@ -229,7 +229,7 @@ export default function SaleBinder({ slots, showValues, owner = false }) {
                   </span>
                 </>
               )}
-              <span role="cell" data-label="Check it" className="sale-links">
+              <span role="cell" data-label="Check it" className="sale-checks">
                 <a href={r.links.ebaySold} target="_blank" rel="noopener noreferrer sponsored" title="Recent eBay sales of this card">eBay sold ↗</a>
                 {r.links.tcgplayer && <a href={r.links.tcgplayer} target="_blank" rel="noopener noreferrer" title="This card on TCGplayer">TCGplayer ↗</a>}
                 {r.links.cert && <a href={r.links.cert} target="_blank" rel="noopener noreferrer" title={`Look up this ${r.grader} cert`}>Cert ↗</a>}

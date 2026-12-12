@@ -59,7 +59,7 @@ export default async function SharedBinder({ params }) {
       )}
       <header className="sale-head">
         <div>
-          <span className="sale-kicker">For sale · from {s.owner}</span>
+          <span className="salepub-kicker">For sale · from {s.owner}</span>
           <h1>{s.title}</h1>
           <p className="sale-count">{s.cards.toLocaleString("en-US")} card{s.cards === 1 ? "" : "s"}{s.set ? ` · ${s.set.have} of ${s.set.total} in the set` : s.rows.length !== s.cards ? ` · ${s.rows.length} different` : ""}</p>
         </div>
