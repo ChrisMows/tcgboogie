@@ -34,6 +34,11 @@ export const gradeOption = (grader, g) => (g === "10" && grader === "CGC" ? "10 
  */
 export const GRADING_BINDER = { id: "grading", name: "Selected for Grading" };
 /** Can this line be marked for grading? Owned cards, raw or slabbed (a slab can be sent to cross over); not sealed. */
+/**
+ * Can a copy of this card be marked as a sealed promo (still in its pack, from an ETB, blister or collection box)? Any
+ * card in a promo set: TCGplayer doesn't say which product a promo came in. The copy keeps the Near Mint raw value.
+ */
+export const canSealPromo = (p) => (p?.type ?? p?.productType) === "card" && /promo/i.test(p?.setName || "");
 export const canGrade = (it) => it?.list === "owned" && it.kind !== "sealed";
 export const SORTS = { value: "Value (high to low)", gain: "Gain (best first)", change: "7-day change", name: "Name", added: "Recently added" };
 
@@ -112,6 +117,7 @@ export const pct = (v) => (v === null || v === undefined || !Number.isFinite(v) 
 export function itemLabel(item) {
   if (item.kind === "graded") return gradeName(item.grader, item.grade);
   if (item.kind === "sealed") return "Sealed";
+  if (item.sealedPromo) return "Sealed promo";
   return [item.printing, COND_SHORT[item.condition] || item.condition].filter(Boolean).join(" · ");
 }
 
@@ -281,7 +287,7 @@ export function validateItem(input, product) {
   const kind = product.type === "sealed" ? "sealed" : input.kind === "graded" ? "graded" : "raw";
   const item = {
     list: input.list === "wishlist" ? "wishlist" : "owned", kind,
-    printing: null, condition: null, grader: null, grade: null, certNumber: null,
+    printing: null, condition: null, grader: null, grade: null, certNumber: null, sealedPromo: false,
     quantity: 1, purchasePrice: null, purchaseDate: null, customValue: null,
     binderId: input.binderId ? Number(input.binderId) || null : null,
     notes: String(input.notes || "").trim().slice(0, 300) || null,
@@ -291,6 +297,8 @@ export function validateItem(input, product) {
     item.printing = printings.includes(input.printing) ? input.printing : printings[0] || null;
   }
   if (kind === "raw") item.condition = CONDITIONS.includes(input.condition) ? input.condition : "Near Mint";
+  // Still in its pack: a sealed promo is valued as Near Mint.
+  if (kind === "raw" && input.sealedPromo && canSealPromo(product)) { item.sealedPromo = true; item.condition = "Near Mint"; }
   if (kind === "graded") {
     item.grader = GRADERS.includes(input.grader) ? input.grader : null;
     item.grade = gradesFor(item.grader).includes(String(input.grade)) ? String(input.grade) : null;

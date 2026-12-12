@@ -171,6 +171,7 @@ export async function addItem(productId, input) {
   // The same card in the same condition/grade (and no purchase details) just adds to the existing line.
   const same = (await store.listItems(user.id)).find((it) => it.productId === product.id && it.list === item.list && it.kind === item.kind
     && it.printing === item.printing && it.condition === item.condition && it.grader === item.grader && it.grade === item.grade
+    && Boolean(it.sealedPromo) === item.sealedPromo
     && !item.purchasePrice && !item.certNumber && !item.customValue && (it.binderId || null) === item.binderId);
   const mv = marketValue(product, item);
   if (same) await store.updateItem(user.id, same.id, { quantity: same.quantity + item.quantity });

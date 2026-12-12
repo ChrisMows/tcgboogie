@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import ItemForm from "@/components/ItemForm";
 import { useToast } from "@/components/Toast";
 import { addItem, changeQuantity, dealAlertForCard, editItem, moveToCollection, quickAdd, removeFromWishlist, removeItem, watchProduct } from "@/app/app/collection/actions";
-import { CONDITIONS, GRADERS, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, printingShort, unitValue } from "@/lib/collection";
+import { CONDITIONS, GRADERS, canSealPromo, cardMoney, fitGrade, gradeKey, gradeName, gradeOption, gradesFor, isOwnValue, marketValue, money, pct, printingShort, unitValue } from "@/lib/collection";
 import AlertSheet from "@/components/AlertSheet";
 import DealSheet from "@/components/DealSheet";
 import LockedErr from "@/components/LockedErr";
@@ -78,6 +78,7 @@ const copyName = (it, product) => {
   const printing = printings.length > 1 ? printingShort(it.printing || printings[0]) : null;
   if (it.kind === "graded") return [gradeName(it.grader, it.grade), printing].filter(Boolean).join(" · ");
   if (it.kind === "sealed") return "Sealed";
+  if (it.sealedPromo) return [printing, "Sealed promo"].filter(Boolean).join(" · ");
   return `${printing || "Raw"} · ${it.condition || "Near Mint"}`;
 };
 
@@ -91,14 +92,16 @@ function CopyDetails({ it, product, binders, pending, errors, onSave, onDelete, 
   const printings = isCard ? Object.keys(product.prices || {}) : [];
   const start = {
     kind: it.kind, printing: it.printing || printings[0] || null, condition: it.condition || "Near Mint", grader: it.grader || "PSA", grade: it.grade || "10",
-    customValue: it.customValue ?? "", purchasePrice: it.purchasePrice ?? "",
+    sealedPromo: Boolean(it.sealedPromo && it.kind === "raw"), customValue: it.customValue ?? "", purchasePrice: it.purchasePrice ?? "",
     purchaseDate: it.purchaseDate ? String(it.purchaseDate).slice(0, 10) : "", certNumber: it.certNumber || "", binderId: it.binderId || "", notes: it.notes || "",
   };
   const [d, setD] = useState(start);
   const set = (field) => (e) => setD((x) => ({ ...x, [field]: e.target.value }));
   const dirty = Object.keys(start).some((k) => String(start[k] ?? "") !== String(d[k] ?? ""));
   // The stored price until the member changes which copy this is; then what that condition or grade sells for.
-  const sameCopy = ["kind", "printing", "condition", "grader", "grade"].every((k) => start[k] === d[k]);
+  const promo = canSealPromo(product); // a promo can also be kept sealed in its pack (Type: Sealed promo)
+  const pickType = (e) => { const t = e.target.value; setD((x) => (t === "sealedPromo" ? { ...x, kind: "raw", sealedPromo: true, condition: "Near Mint" } : { ...x, kind: t, sealedPromo: false })); };
+  const sameCopy = ["kind", "printing", "condition", "grader", "grade", "sealedPromo"].every((k) => start[k] === d[k]);
   const market = sameCopy ? it.unitValue ?? null : marketValue(product, d);
   const gradedKeys = Object.keys(product.graded || {});
   useCloseOutside(open, ".own-more, .own-edit, .tour-pop, .tour-center", () => onToggle(false)); // the guided tour points into this pop-up
@@ -131,7 +134,9 @@ function CopyDetails({ it, product, binders, pending, errors, onSave, onDelete, 
           {isCard && (
             <div>
               <label className="field" htmlFor={`own-kind-${it.id}`}>Type</label>
-              <select id={`own-kind-${it.id}`} value={d.kind} onChange={set("kind")}><option value="raw">Raw card</option><option value="graded">Graded slab</option></select>
+              <select id={`own-kind-${it.id}`} value={d.sealedPromo ? "sealedPromo" : d.kind} onChange={pickType}>
+                <option value="raw">Raw card</option>{promo && <option value="sealedPromo">Sealed promo</option>}<option value="graded">Graded slab</option>
+              </select>
             </div>
           )}
           {isCard && printings.length > 1 && (
@@ -140,7 +145,7 @@ function CopyDetails({ it, product, binders, pending, errors, onSave, onDelete, 
               <select id={`own-printing-${it.id}`} value={d.printing || ""} onChange={set("printing")}>{printings.map((x) => <option key={x}>{x}</option>)}</select>
             </div>
           )}
-          {isCard && d.kind === "raw" && (
+          {isCard && d.kind === "raw" && !d.sealedPromo && (
             <div>
               <label className="field" htmlFor={`own-cond-${it.id}`}>Condition</label>
               <select id={`own-cond-${it.id}`} value={d.condition} onChange={set("condition")}>{CONDITIONS.map((c) => <option key={c}>{c}</option>)}</select>

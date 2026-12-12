@@ -253,7 +253,7 @@ export function suggestDescription(item) {
   const lines = [
     `${baseName(item.name)}${item.number ? ` #${cardNumber(item.number)}` : ""}${item.setName ? ` from ${cleanSet(item.setName)}` : ""}.`,
     item.kind === "graded" ? `Graded ${gradeName(item.grader, item.grade)}${item.certNumber ? `, certification #${item.certNumber}` : ""}.`
-      : item.condition ? `Raw (ungraded) card in ${item.condition} condition.` : "",
+      : item.sealedPromo ? "Promo card, still sealed in its original pack." : item.condition ? `Raw (ungraded) card in ${item.condition} condition.` : "",
     item.printing ? `Printing: ${item.printing}.` : "",
     "The card pictured is the exact card you will receive.",
     "Shipped securely in a sleeve and top loader (slabs bubble-wrapped).",

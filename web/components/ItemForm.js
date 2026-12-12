@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { bringIntoView } from "@/lib/bring-into-view";
-import { CONDITIONS, GRADERS, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money, printingShort } from "@/lib/collection";
+import { CONDITIONS, GRADERS, canSealPromo, fitGrade, gradeKey, gradeOption, gradesFor, marketValue, money, printingShort } from "@/lib/collection";
 import LockedErr from "@/components/LockedErr";
 
 const Err = LockedErr;
@@ -22,6 +22,8 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
   const [kind, setKind] = useState(isCard ? initial?.kind || "raw" : "sealed");
   const [printing, setPrinting] = useState(initial?.printing || printings[0] || null);
   const [condition, setCondition] = useState(initial?.condition || "Near Mint");
+  const promo = canSealPromo(product); // promo cards can also be kept sealed in their pack
+  const [sealedPromo, setSealedPromo] = useState(Boolean(promo && initial?.sealedPromo && (initial?.kind || "raw") === "raw"));
   const [grader, setGrader] = useState(initial?.grader || "PSA");
   const [grade, setGrade] = useState(initial?.grade || "10");
   const [quantity, setQuantity] = useState(initial?.quantity || 1);
@@ -33,7 +35,8 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
   const [notes, setNotes] = useState(initial?.notes || "");
   const [more, setMore] = useState(Boolean(initial?.purchasePrice || initial?.purchaseDate || initial?.notes || initial?.customValue || initial?.binderId));
 
-  const value = marketValue(product, { kind, printing, condition, grader, grade });
+  const value = marketValue(product, { kind, printing, condition: sealedPromo ? "Near Mint" : condition, grader, grade });
+  const pickKind = (k, sealed = false) => { setKind(k); setSealedPromo(sealed); };
   const gradedKeys = Object.keys(product.graded || {});
   const owned = list === "owned";
   const pickGrader = (g) => { setGrader(g); setGrade(fitGrade(g, grade)); };
@@ -47,7 +50,7 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
   return (
     <form className="item-form simple" ref={form} onSubmit={(e) => {
       e.preventDefault();
-      onSubmit({ list, kind, printing, condition, grader, grade, quantity, purchasePrice, purchaseDate, customValue, certNumber: kind === "graded" ? certNumber : "", binderId, notes });
+      onSubmit({ list, kind, printing, condition: sealedPromo ? "Near Mint" : condition, sealedPromo: kind === "raw" && sealedPromo, grader, grade, quantity, purchasePrice, purchaseDate, customValue, certNumber: kind === "graded" ? certNumber : "", binderId, notes });
     }}>
       {allowList && (
         <div className="seg wide" role="group" aria-label="Add to">
@@ -57,9 +60,11 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
       )}
 
       {isCard && (
-        <div className="seg wide" role="group" aria-label="Raw or graded">
-          <button type="button" className={kind === "raw" ? "on" : ""} onClick={() => setKind("raw")}>Raw card</button>
-          <button type="button" className={kind === "graded" ? "on" : ""} onClick={() => setKind("graded")}>Graded slab</button>
+        <div className="seg wide" role="group" aria-label={promo ? "Raw, sealed or graded" : "Raw or graded"}>
+          <button type="button" className={kind === "raw" && !sealedPromo ? "on" : ""} onClick={() => pickKind("raw")}>Raw card</button>
+          {promo && <button type="button" className={kind === "raw" && sealedPromo ? "on" : ""} onClick={() => pickKind("raw", true)}
+            title="Still in its sealed pack (from an ETB, blister or collection box)">Sealed promo</button>}
+          <button type="button" className={kind === "graded" ? "on" : ""} onClick={() => pickKind("graded")}>Graded slab</button>
         </div>
       )}
 
@@ -79,7 +84,11 @@ export default function ItemForm({ product, initial, binders = [], onSubmit, sub
         </div>
       )}
 
-      {kind === "raw" && (
+      {kind === "raw" && sealedPromo && (
+        <p className="small muted">Still in its sealed pack. Valued at the card&apos;s Near Mint price for now.</p>
+      )}
+
+      {kind === "raw" && !sealedPromo && (
         <div className="if-row">
           <span className="field">Condition</span>
           <div className="chips" role="radiogroup" aria-label="Condition">

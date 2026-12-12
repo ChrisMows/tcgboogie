@@ -115,7 +115,7 @@ export default async function SellPage({ params, searchParams }) {
   const facts = [
     "Category: Pokémon single cards",
     item.kind === "graded" ? `Graded: ${item.grader} ${item.grade}${item.certNumber ? ` · cert ${item.certNumber}` : " · add the cert number to the card in your collection to include it"}`
-      : `Ungraded: ${item.condition || "Near Mint"}`,
+      : item.sealedPromo ? "Ungraded: promo still sealed in its pack" : `Ungraded: ${item.condition || "Near Mint"}`,
     item.setName ? `Set: ${item.setName}` : null,
     item.number ? `Card number: ${item.number}` : null,
   ].filter(Boolean).join(" · ");

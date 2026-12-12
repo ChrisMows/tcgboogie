@@ -87,6 +87,9 @@ SAMPLE.push(
   // A card in two printings whose Reverse Holo (set stamp on the art) is worth far more than the Normal one.
   { id: "84432", type: "card", name: "Corphish", setName: "EX Deoxys", setId: "ex-deoxys", number: "57/107", image: img("84432"),
     prices: { Normal: conds(0.75, 0.1), "Reverse Holofoil": conds(31.06, 24.99) }, graded: sampleGraded(31.06), history: series(0.75, 0.05, 90, 6) },
+  // An ETB promo: it can be kept as a Sealed promo (lib/collection.js canSealPromo).
+  { id: "659612", type: "card", name: "Mega Charizard X ex - 023", setName: "ME: Mega Evolution Promo", setId: "me-promo", number: "023", image: img("659612"),
+    prices: { Holofoil: conds(21.79, 18.5) }, graded: sampleGraded(21.79), history: series(21.79, 0.05, 90, 7) },
   { id: "demo-151-bundle", type: "sealed", name: "Scarlet & Violet 151 Booster Bundle", setName: "Scarlet & Violet 151", setId: "sv-151",
     number: null, image: null, prices: { market: 61.5, low: 54.99 }, graded: {}, history: series(61.5, 0.05, 90, 4) },
   { id: "demo-evs-etb", type: "sealed", name: "Evolving Skies Elite Trainer Box", setName: "Evolving Skies", setId: "evolving-skies",

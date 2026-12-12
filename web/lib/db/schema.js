@@ -147,6 +147,9 @@ export const collectionItems = pgTable("collection_item", {
   // Marked "Selected for grading" (owned cards): the member's built-in Selected for Grading binder is every line with
   // this on, so it can never drift from the toggle (lib/collection.js GRADING_BINDER).
   forGrading: boolean("for_grading").notNull().default(false),
+  // A promo card still in its sealed pack (from an ETB, blister or collection box). Marks the copy only: it's valued
+  // like a Near Mint raw card, since TCGplayer has no sealed-promo prices (lib/collection.js canSealPromo).
+  sealedPromo: boolean("sealed_promo").notNull().default(false),
   createdAt: timestamp("created_at", { mode: "date" }).notNull().defaultNow(),
 }, (t) => [index("collection_item_user_idx").on(t.userId)]);
 
