@@ -2785,6 +2785,7 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .home-market a { display: flex; flex-direction: column; gap: 4px; height: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 14px; background: var(--panel); color: var(--text); }
 .home-market a:hover { text-decoration: none; border-color: var(--border-strong); }
 .home-market .card-thumb, .home-market a > :first-child { align-self: center; }
+.home-market .sale-kicker { align-self: center; margin: 2px 0; } /* every badge centred under its picture, short or long */
 .home-market-name { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .home-new { display: block; margin: 0 0 8px; color: var(--muted); }
 .home-new:hover { color: var(--text); text-decoration: none; }
