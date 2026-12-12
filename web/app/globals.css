@@ -629,6 +629,21 @@ a.deal-tile:hover { text-decoration: none; transform: translateY(-3px); border-c
 .thumb { aspect-ratio: 63 / 88; height: auto; border-radius: 6px; object-fit: contain; background: #ffffff08; display: block; }
 .thumb-ph { background: linear-gradient(160deg, #2a3242, #171c26 70%); border: 1px solid var(--border-strong); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; text-align: center; color: var(--muted); overflow: hidden; }
 .thumb-ph.sealed { aspect-ratio: 1 / 1; background: linear-gradient(160deg, #2d2a42, #171c26 70%); }
+/* A sealed promo (CardThumb Sealed): the card inset inside clear film, a soft sheen, crimped seals top and bottom. */
+.sealed-wrap { position: relative; background: transparent; overflow: visible; }
+.sealed-wrap .sealed-card { position: absolute; top: 9.5%; left: 9.5%; width: 81%; height: 81%; border-radius: 5px; object-fit: cover; aspect-ratio: auto; }
+.sealed-film { position: absolute; inset: 1.5% 4%; border-radius: 4px; pointer-events: none;
+  background:
+    linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.34) 33%, rgba(255, 255, 255, 0.12) 41%, transparent 50%),
+    linear-gradient(112deg, transparent 60%, rgba(255, 255, 255, 0.18) 66%, transparent 72%),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1), transparent 12%, transparent 88%, rgba(255, 255, 255, 0.08)),
+    rgba(225, 235, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), inset 0 0 14px rgba(255, 255, 255, 0.05), 0 2px 10px rgba(0, 0, 0, 0.25);
+  mix-blend-mode: screen; }
+.sealed-crimp { position: absolute; left: 4%; right: 4%; height: 6%; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 1px, rgba(255, 255, 255, 0.07) 1px 3px); }
+.sealed-crimp.top { top: 1.5%; border-radius: 4px 4px 0 0; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.sealed-crimp.bottom { bottom: 1.5%; border-radius: 0 0 4px 4px; border-top: 1px solid rgba(255, 255, 255, 0.12); }
 .ph-num { font: 600 13px var(--font-head), sans-serif; color: #c9d1dd; }
 .ph-name { font-size: 11px; line-height: 1.3; }
 

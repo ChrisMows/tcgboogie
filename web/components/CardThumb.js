@@ -10,7 +10,23 @@ export default function CardThumb({ item, width = 64, className = "" }) {
   const style = { width, minWidth: width };
   if (item?.kind === "graded" && item.grader) return <Slab item={item} style={style} className={className} />;
   const placeholder = <Placeholder item={item} width={width} style={style} className={className} />;
+  if (item?.sealedPromo && item.kind !== "graded") return <Sealed item={item} style={style} className={className} />;
   return <CardPicture className={`thumb ${className}`} style={style} src={item?.image} alt="" fallback={placeholder} />;
+}
+
+/**
+ * A promo still in its sealed pack: the card a little inset inside clear film, with a soft sheen and the crimped seals
+ * at the top and bottom. Same size as a loose card, so tiles line up.
+ */
+function Sealed({ item, style, className }) {
+  return (
+    <div className={`thumb sealed-wrap ${className}`} style={style} title="Sealed promo" aria-label="Promo card, still sealed">
+      <CardPicture className="sealed-card" src={item.image} alt="" fallback={<Placeholder item={item} width={Number(style.width) || 64} style={{}} className="sealed-card" />} />
+      <span className="sealed-film" aria-hidden="true" />
+      <span className="sealed-crimp top" aria-hidden="true" />
+      <span className="sealed-crimp bottom" aria-hidden="true" />
+    </div>
+  );
 }
 
 function Placeholder({ item, width, style, className = "" }) {
