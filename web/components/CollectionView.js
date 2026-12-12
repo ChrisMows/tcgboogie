@@ -42,6 +42,23 @@ function DayChange({ it, quantity }) {
   );
 }
 
+/**
+ * The ×3 badge on a grid tile: the tile shows one card's value, and tapping the badge (or hovering it) slides it open to
+ * what the whole stack is worth, "×3 = $45.00". Outside the tile's link, so the tap doesn't open the card page.
+ */
+function StackBadge({ it }) {
+  const [open, setOpen] = useState(false);
+  const v = unitValue(it);
+  const total = v !== null ? money(v * it.quantity) : null;
+  return (
+    <button type="button" className={`qty-badge stack-badge ${open ? "open" : ""}`} onClick={() => total && setOpen((o) => !o)}
+      aria-expanded={total ? open : undefined} aria-label={total ? `${it.quantity} copies, worth ${total} together` : `${it.quantity} copies`}
+      title={total ? `All ${it.quantity} together` : undefined}>
+      ×{it.quantity}{total && <span className="stack-total sensitive"> = {total}</span>}
+    </button>
+  );
+}
+
 /** A small lime slab on a tile marked "Selected for grading" (the card page's grading icon, components/GradingButton.js). */
 const GradingMark = () => (
   <span className="grading-mark" title={`In your ${GRADING_BINDER.name} binder`} aria-label={`In your ${GRADING_BINDER.name} binder`} role="img">
@@ -265,10 +282,11 @@ export default function CollectionView({ items, binders, products, watched: watc
             <div className={`tile coll-press ${selecting ? "selecting" : ""} ${sel.has(it.id) ? "picked" : ""} ${!wishlist && it.forGrading ? "for-grading" : ""}`} key={it.id} {...pressProps(it)}
               aria-selected={selecting ? sel.has(it.id) : undefined}>
               {check(it)}
+              {!wishlist && it.quantity > 1 && <StackBadge it={it} />}
               <Link href={`/app/cards/${it.productId}`} className="tile-link">
                 <div className="tile-art">
                   <CardThumb item={it} width={150} />
-                  {it.quantity > 1 && <span className="qty-badge">×{it.quantity}</span>}
+                  {wishlist && it.quantity > 1 && <span className="qty-badge">×{it.quantity}</span>}
                 </div>
                 <div className="tile-name" title={it.name}>{short(it.name)}</div>
                 <div className="tile-meta">{it.setName}{it.number ? ` · ${it.number.split("/")[0]}` : ""}</div>
@@ -277,11 +295,11 @@ export default function CollectionView({ items, binders, products, watched: watc
                   {!wishlist && it.forGrading && <GradingMark />}
                 </div>
                 <div className={`tile-value ${isOwnValue(it) ? "own-value" : ""}`} title={isOwnValue(it) ? "You typed this value in; it isn't a market price" : undefined}>
-                  {money(unitValue(it) !== null ? unitValue(it) * (wishlist ? 1 : it.quantity) : null)}
+                  {money(unitValue(it))}
                   <Change it={it} />
                   {isOwnValue(it) && <span className="own-value-tag">✎ Your value</span>}
                 </div>
-                <DayChange it={it} quantity={wishlist ? 1 : it.quantity} />
+                <DayChange it={it} quantity={1} />
               </Link>
               {wishlist && !selecting && (
                 <div className="tile-actions">
