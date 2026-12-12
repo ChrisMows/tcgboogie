@@ -3124,8 +3124,8 @@ body:has(.tabbar-sheet) .helper-fab { display: none; } /* the phone Premium menu
 .deck-grid { list-style: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .deck-tile { display: flex; gap: 14px; padding: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; color: var(--text); height: 100%; }
 .deck-tile:hover { text-decoration: none; border-color: var(--accent); }
-.deck-art { flex: none; width: 76px; aspect-ratio: 63 / 88; border-radius: 6px; overflow: hidden; background: var(--panel-3); display: grid; place-items: center; }
-.deck-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.deck-art { flex: none; align-self: flex-start; width: 76px; height: auto; aspect-ratio: 63 / 88; border-radius: 6px; overflow: hidden; background: var(--panel-3); display: grid; place-items: center; }
+.deck-art img { width: 100%; height: 100%; object-fit: contain; display: block; } /* the whole card, never cropped */
 .deck-noart { font: 700 28px var(--font-head), sans-serif; color: var(--muted); }
 .deck-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .deck-rank { font-size: 12px; font-weight: 700; color: var(--accent); }
