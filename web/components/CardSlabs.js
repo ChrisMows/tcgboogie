@@ -11,7 +11,8 @@ import { backFor } from "@/components/CardBack";
  * valuable copy (`mine` comes most valuable first): that slab, or the raw card if your best copy is raw. Tap any of
  * them to hold it in 3D. Without slabs it's just the raw card, with nothing to swipe. A printing with its own picture
  * (a Reverse Holo with its set stamp: product.printingImages, lib/card-images.js) is a slide of its own, right after
- * the main one, and slabs of that printing use its picture.
+ * the main one, and slabs of that printing use its picture. A promo you keep sealed in its pack shows wrapped
+ * (CardThumb's sealed look), one slide per printing, and the page opens on it unless your best copy is a slab.
  */
 export default function CardSlabs({ product, mine = [] }) {
   const owned = mine.filter((it) => it.list === "owned" || !it.list);
@@ -23,19 +24,29 @@ export default function CardSlabs({ product, mine = [] }) {
     key: `own-${it.id}`, label: `Your ${gradeName(it.grader, it.grade)}${pics[it.printing] ? ` ${printingShort(it.printing)}` : ""}`, image: imageOf(it.printing),
     item: { kind: "graded", grader: it.grader, grade: it.grade, certNumber: it.certNumber, image: imageOf(it.printing), name: product.name, number: product.number },
   }));
-  const ownsRaw = (printing) => owned.some((it) => it.kind !== "graded" && (it.printing || main) === printing);
+  // Sealed promos: one wrapped slide per printing you keep sealed.
+  const sealedPrintings = [...new Set(owned.filter((it) => it.sealedPromo && it.kind !== "graded").map((it) => it.printing || main))];
+  const sealed = sealedPrintings.map((pr) => ({
+    key: `sealed-${pr}`, label: `Your sealed promo${pics[pr] ? ` ${printingShort(pr)}` : ""}`, image: imageOf(pr),
+    item: { kind: "raw", sealedPromo: true, image: imageOf(pr), name: product.name, number: product.number },
+  }));
+  const ownsRaw = (printing) => owned.some((it) => it.kind !== "graded" && !it.sealedPromo && (it.printing || main) === printing);
   const own = Object.keys(pics);
   // With printing pictures, the main slide is named for its printing ("Normal"); without, "Raw" as before.
-  const mainOwned = own.length ? ownsRaw(main) : owned.some((it) => it.kind !== "graded");
+  const mainOwned = own.length ? ownsRaw(main) : owned.some((it) => it.kind !== "graded" && !it.sealedPromo);
   const mainName = own.length ? printingShort(main) : null;
   const slides = [
     { key: "raw", image: product.image, label: mainOwned ? (mainName ? `Your ${mainName}` : "Your raw card") : mainName || "Raw" },
     ...own.map((k) => ({ key: `printing-${k}`, image: pics[k], label: ownsRaw(k) ? `Your ${printingShort(k)}` : printingShort(k) })),
+    ...sealed,
     ...slabs,
   ];
   // Your most valuable copy first: its slab if it's graded, else its printing's picture (else the raw card).
   const best = owned[0];
+  // A sealed promo opens wrapped (your most valuable sealed one), unless your best copy is a slab.
+  const bestSealed = owned.find((it) => it.sealedPromo && it.kind !== "graded");
   const start = best?.kind === "graded" ? Math.max(0, slides.findIndex((s) => s.key === `own-${best.id}`))
+    : bestSealed ? Math.max(0, slides.findIndex((s) => s.key === `sealed-${bestSealed.printing || main}`))
     : best && pics[best.printing] ? Math.max(0, slides.findIndex((s) => s.key === `printing-${best.printing}`)) : 0;
 
   const [at, setAt] = useState(start);
@@ -53,6 +64,9 @@ export default function CardSlabs({ product, mine = [] }) {
       const item = { ...product, image: s.image };
       const name = s.key === "raw" ? product.name : `${product.name}, ${s.label.replace(/^Your /, "")}`;
       return s.image ? <CardViewer3D image={s.image} name={name} back={back}><CardThumb item={item} width={260} /></CardViewer3D> : <CardThumb item={item} width={260} />;
+    }
+    if (s.key.startsWith("sealed-")) {
+      return s.image ? <CardViewer3D image={s.image} name={`${product.name}, ${s.label.replace(/^Your /, "")}`} back={back}><CardThumb item={s.item} width={260} /></CardViewer3D> : <CardThumb item={s.item} width={260} />;
     }
     return <CardViewer3D image={s.image} name={`${product.name}, ${s.label.replace(/^Your /, "")}`} slab={s.item} back={back}><CardThumb item={s.item} width={260} /></CardViewer3D>;
   };
