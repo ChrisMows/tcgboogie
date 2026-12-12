@@ -21,8 +21,16 @@ export const releaseByVersion = (v) => RELEASES.find((r) => r.version === String
 const anchor = (r) => `${SITE}/updates#v${r.version.replace(/\./g, "-")}`;
 const stateKey = (r) => `release_email:v${r.version}`;
 
-/** The email for one release (subject, heading, cards per change, button), for sendEmail / renderEmail. */
+/**
+ * The email for one release (subject, heading, cards per change, button), for sendEmail / renderEmail. A release with
+ * catchUp also carries the highlights of earlier releases that were never emailed (one short line each).
+ */
 export function releaseEmail(r) {
+  const earlier = r.catchUp || []; // [{ version, title, text, href }]: earlier releases' highlights, one line each
+  const sections = earlier.length ? [{
+    title: "Also new since our last email",
+    items: earlier.map((i) => ({ title: i.title, sub: i.text, value: `v${i.version}`, tone: "", url: i.href ? `${SITE}${i.href}` : `${SITE}/updates` })),
+  }] : [];
   const counts = ["New", "Improved", "Fixed"].map((t) => [t, r.items.filter((i) => i.tag === t).length]).filter(([, n]) => n);
   return {
     subject: `🆕 TCG Boogie v${r.version}: ${r.title}`,
@@ -30,7 +38,8 @@ export function releaseEmail(r) {
     lines: [`${r.title}. ${counts.map(([t, n]) => `${n} ${t.toLowerCase()}`).join(", ")}:`],
     items: ["New", "Improved", "Fixed"].flatMap((t) => r.items.filter((i) => i.tag === t)).map((i) => ({ title: i.title, sub: i.text, value: i.tag, tone: TONE[i.tag] || "",
       url: i.href ? (/^https?:/.test(i.href) ? i.href : `${SITE}${i.href}`) : anchor(r) })),
-    button: { label: "See the full release notes", url: anchor(r) },
+    sections,
+    button: { label: "See the full release notes", url: earlier.length ? `${SITE}/updates` : anchor(r) },
     footer: "You're getting this because product updates are on in your TCG Boogie settings.",
   };
 }

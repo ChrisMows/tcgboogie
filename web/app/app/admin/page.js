@@ -690,7 +690,10 @@ async function Releases({ r, v }) {
                 <a className="btn sm" style={{ flex: "none" }} href={`/app/admin/release-preview/${rel.version}`} target="_blank" rel="noopener noreferrer">Preview email ↗</a>
                 <form action={testReleaseEmail.bind(null, rel.version)} style={{ flex: "none" }}><button className="btn sm">Send me a test</button></form>
               </div>
-              {s.state === "new" && status && (
+              {rel.emailedWith && s.state === "new" && (
+                <p className="small muted" style={{ margin: 0 }}>Not sent on its own: its new features are in the v{rel.emailedWith} email (&quot;Also new since our last email&quot;).</p>
+              )}
+              {s.state === "new" && status && !rel.emailedWith && (
                 <details className="release-admin-send">
                   <summary className="btn sm primary">Email to {s.total} {s.total === 1 ? "member" : "members"}…</summary>
                   <form action={sendReleaseEmail.bind(null, rel.version)} className="release-admin-confirm">

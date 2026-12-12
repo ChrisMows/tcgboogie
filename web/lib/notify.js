@@ -27,10 +27,12 @@ const VERIFY = "Prices and deals are automated estimates and can be wrong. Check
  *   more: paragraphs after the list; button: { label, url }; footer: small print.
  * off / offLabel: the unsubscribe link.
  */
-export function renderEmail({ heading, stat, lines = [], items = [], itemsTitle, more = [], button, footer }, { site, off, offLabel, verify }) {
+export function renderEmail({ heading, stat, lines = [], items = [], itemsTitle, sections = [], more = [], button, footer }, { site, off, offLabel, verify }) {
   const itemText = (i) => i.text || [i.title, i.sub, [i.value, i.note].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
   const text = [heading, "", stat ? `${stat.label}: ${stat.value}${stat.change ? ` (${stat.change})` : ""}` : "", ...lines,
-    itemsTitle ? `\n${itemsTitle}:` : "", ...items.map((i) => `• ${itemText(i)}${i.url ? `\n  ${i.url}` : ""}`), ...more,
+    itemsTitle ? `\n${itemsTitle}:` : "", ...items.map((i) => `• ${itemText(i)}${i.url ? `\n  ${i.url}` : ""}`),
+    // sections: more titled lists after the first ({ title, items }), like a release email's catch-up.
+    ...sections.flatMap((sec) => [`\n${sec.title}:`, ...sec.items.map((i) => `• ${itemText(i)}${i.url ? `\n  ${i.url}` : ""}`)]), ...more,
     "", button ? `${button.label}: ${button.url}` : "", "", footer || "", verify ? VERIFY : "", "", `${offLabel}: ${off}`]
     .join("\n").replace(/\n{3,}/g, "\n\n").trim();
   const rich = items.some((i) => i.title);
@@ -42,6 +44,7 @@ export function renderEmail({ heading, stat, lines = [], items = [], itemsTitle,
       itemsTitle && items.length ? emailSubhead(itemsTitle) : "",
       rich ? emailRows(items)
         : items.map((i) => emailText(`<a href="${esc(i.url)}" style="color:${BRAND.accent};text-decoration:none;font-weight:600">${esc(i.text)} &rarr;</a>`, { top: 4 })).join(""),
+      ...sections.filter((sec) => sec.items.length).map((sec) => emailSubhead(sec.title) + emailRows(sec.items)),
       ...more.map((l) => emailText(esc(l), { top: 8 })),
       button ? emailButton(button.label, button.url) : "",
     ].join(""),

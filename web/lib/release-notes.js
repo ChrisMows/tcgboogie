@@ -3,7 +3,64 @@
 // "Improved" or "Fixed"; href (optional) is where to see it.
 export const RELEASES = [
   {
+    version: "1.5",
+    date: "2026-12-12",
+    title: "Binders you can flip through, Pulls, Decks and cards in 3D",
+    // The email also carries the highlights of v1.2 to v1.4, which went out on the Updates page but never by email
+    // (one short line each; lib/release-email.js). Those releases say emailedWith: "1.5".
+    catchUp: [
+      { version: "1.4", title: "Star Wars: Unlimited and Disney Lorcana", href: "/sets", text: "Every set, cards and sealed, with daily prices, right next to your Pokémon cards." },
+      { version: "1.4", title: "Browse every set", href: "/sets", text: "A Sets page for all three games, with each set's artwork and every card's price." },
+      { version: "1.4", title: "Floor, Market and Ceiling", href: "/app/collection", text: "Turn your collection's value dial to see the low end, the typical price and the high end." },
+      { version: "1.4", title: "Select several cards at once", href: "/app/collection", text: "Press and hold a card, then delete several at once or put them in a binder." },
+      { version: "1.3", title: "Grade & Flip and the Ultra plan", href: "/app/grade-and-flip", text: "Find cards worth grading and flipping, ranked by a Flip Score after grading, shipping and eBay fees. Part of Ultra, with a 7-day free trial." },
+      { version: "1.3", title: "Paste a link to add a card", href: "/app/collection?add=1", text: "Paste an eBay or TCGplayer link into Add cards to open that card right away." },
+      { version: "1.2", title: "Your Home page", href: "/app/home", text: "Your collection's value, price alerts that hit, new deals, your biggest movers and today's market, in one place." },
+      { version: "1.2", title: "Collection performance", href: "/app/home?view=performance", text: "Your returns over time, best and worst buys, and how your value splits between raw, graded and sealed. Premium." },
+      { version: "1.2", title: "Your Profile and signature cards", href: "/app/profile", text: "Pick up to 3 signature cards and share your profile with a private link." },
+    ],
+    items: [
+      { tag: "New", title: "Binders you can flip through", href: "/app/collection?tab=binders",
+        text: "Open a binder and it looks like a real one: two pages of nine pockets that you turn with the arrows, a swipe or your arrow keys. Every pocket is the same size, raw card or slab. Tap a card and it slides out of its sleeve and comes up close with its grade, value and links to check its price. A table under the binder lists the cards on the open pages, or all of them. Switch to List any time to edit your cards." },
+      { tag: "New", title: "A binder for every set", href: "/app/collection/sets",
+        text: "Open a set and tap Make a binder. You get every card in the set in order: yours fill their pockets, and the ones you're missing sit greyed out in theirs, with how close you are to finishing and what the rest would cost. Sealed product you own from the set goes in the first pockets. It works for Pokémon, Topps, Star Wars and Lorcana, and it fills itself as you add cards, without taking them out of your other binders." },
+      { tag: "New", title: "Share a binder to sell it", href: "/app/collection?tab=binders",
+        text: "Share your whole collection or one binder as a private link. A buyer flips through it like your binder and gets every card's grade, value, 30-day change and links to eBay sold listings, TCGplayer and the grader's cert lookup, plus a spreadsheet to download. Add an asking price (a fixed amount or a percent of market) and a note. They never see what you paid or your notes, and you can switch the link off any time." },
+      { tag: "New", title: "Pulls", href: "/app/pulls",
+        text: "Log what you pull from each pack, box or ETB you open: pick what you opened, add the cards you pulled with their values, and look back by date. Add your pulls to your collection in one go, and share a link to show them off. On phones it has its own tab." },
+      { tag: "New", title: "Decks", href: "/app/decks",
+        text: "See the top Standard decks right now, how they do against each other, and how much of each one you already own. Check a deck to see what rotates and what it costs to finish, find decks you can build from your collection, and save your own in My decks." },
+      { tag: "New", title: "Hold your cards in 3D", href: "/app/collection",
+        text: "On a card's page, tap the picture to hold the card in 3D: drag to spin it, flip it over to see its real back, and on phones tilt it to catch the holo shine. Slabs spin too, with the grader's label on the back." },
+      { tag: "New", title: "Selected for Grading", href: "/app/collection?binder=grading",
+        text: "Press and hold cards in your collection and tap For grading to set them aside. They go in a built-in Selected for Grading binder that shows what they'd be worth at a 9 or a 10 with each grader, next to what grading and shipping would cost." },
+      { tag: "New", title: "Lock your collection", href: "/app/account#collection-lock",
+        text: "Lock your collection behind a 4-digit PIN in Settings, so nobody else on your phone or computer can add, change or delete your cards. You can still look at everything while it's locked." },
+      { tag: "New", title: "Sealed promos", href: "/app/collection",
+        text: "A promo you kept in its pack from an ETB, blister or collection box can be added as a Sealed promo. It shows wrapped in clear film wherever you see it, with the plain card a swipe away on its page." },
+      { tag: "New", title: "Japanese sealed product", href: "/app/collection?add=1",
+        text: "Japanese booster boxes, packs, decks and collections are in search now, so you can add them to your collection, put them on your wishlist and set price alerts on them." },
+      { tag: "Improved", title: "Each card's own value", href: "/app/collection",
+        text: "Collection tiles now show what one copy is worth. Tap the ×2 badge to see the whole stack's value, and sorting by value follows one copy's value." },
+      { tag: "Improved", title: "Reverse Holos are easy to find", href: "/app/collection?add=1",
+        text: "Search results, the add form and card pages show each printing with its own price, and a Reverse Holo shows its own picture with the set stamp." },
+      { tag: "Improved", title: "Richer set pages", href: "/app/collection/sets",
+        text: "Set pages start with the release date, how many cards are in the main set, secret rares and variants, and which kinds of sealed product the set has. Sealed product now sits in the set's grid with the cards, first in card-number order." },
+      { tag: "Improved", title: "A simpler Add to collection", href: "/app/collection?add=1",
+        text: "Adding a card starts with just the condition or grader, a slab's cert number and how many. Everything else is under More options, and your slab's cert number prints on its label." },
+      { tag: "Improved", title: "A cleaner card page", href: "/app/collection",
+        text: "Card pages open on your most valuable copy, the price and its 30-day change sit side by side, and Live listings takes you straight to TCGplayer and eBay." },
+      { tag: "Improved", title: "Smarter search", href: "/app/collection?add=1",
+        text: "Search finds products even when one word you typed isn't in the name (mega abyss pack finds the Abyss Eye pack), and Star Wars and Lorcana cards typed by name and number come first." },
+      { tag: "Improved", title: "Better on phones", href: "/app/home",
+        text: "Text boxes no longer zoom the page in on iPhone, and slabs fit on narrow screens instead of getting cut off." },
+      { tag: "Fixed", title: "Cards added by members are back in search", href: "/app/collection?add=1",
+        text: "Cards that members added themselves (like Chinese and Korean cards) were missing from Add cards. They're back, and come first when your search names their language." },
+    ],
+  },
+  {
     version: "1.4",
+    emailedWith: "1.5", // its highlights went out in the v1.5 email
     date: "2026-11-24",
     title: "Star Wars, Lorcana, every set, and a new way to see your value",
     items: [
@@ -43,6 +100,7 @@ export const RELEASES = [
   },
   {
     version: "1.3",
+    emailedWith: "1.5",
     date: "2026-11-07",
     title: "Ultra, Grade & Flip and a new card page",
     items: [
@@ -90,6 +148,7 @@ export const RELEASES = [
   },
   {
     version: "1.2",
+    emailedWith: "1.5",
     date: "2026-11-01",
     title: "Your Home page, Profile and collection performance",
     items: [
