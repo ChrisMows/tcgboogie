@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import CardThumb from "@/components/CardThumb";
+import LiftedCard from "@/components/LiftedCard";
 import { money, pct } from "@/lib/collection";
 
 const PER_PAGE = 9; // a standard 9-pocket binder page
@@ -29,7 +30,7 @@ export function CopyLink({ text, className = "btn sm" }) {
  * One page: 9 pockets, a card in each (slabs, sealed promos and sealed product drawn as they are, all the same size),
  * then empty sleeves. A set binder's missing cards sit in their pockets greyed out, like the set page.
  */
-function Page({ slots, side, onPick, picked }) {
+function Page({ slots, side, onPick, picked, out }) {
   const pockets = Array.from({ length: PER_PAGE }, (_, i) => slots?.[i] || null);
   return (
     <div className={`bb-page ${side || ""}`}>
@@ -37,7 +38,8 @@ function Page({ slots, side, onPick, picked }) {
         if (!slot) return <span key={`e${i}`} className="bb-pocket empty" aria-hidden="true" />;
         const r = slot.show;
         return (
-          <button key={slot.key} type="button" className={`bb-pocket ${slot.missing ? "missing" : ""} ${picked === slot.key ? "picked" : ""}`} onClick={() => onPick?.(slot)}
+          <button key={slot.key} type="button" className={`bb-pocket ${slot.missing ? "missing" : ""} ${picked === slot.key ? "picked" : ""} ${out === slot.key ? "out" : ""}`}
+            onClick={(e) => onPick?.(slot, e.currentTarget, side)}
             title={`${r.name}${slot.missing ? " · not owned" : r.cell?.main ? ` · ${r.cell.main}` : ""}`} aria-label={`${r.name}, ${slot.missing ? "not owned" : r.cell?.main || ""}. Show its details`}>
             <span className="bb-fit"><CardThumb item={slot.missing ? { ...r, kind: "raw", sealedPromo: false } : r} width={150} /></span>
             {r.quantity > 1 && <span className="qty-badge">×{r.quantity}</span>}
@@ -95,7 +97,7 @@ export default function SaleBinder({ slots, showValues, owner = false }) {
   // Keyboard (not while typing) and swipes turn the pages.
   useEffect(() => {
     const key = (e) => {
-      if (/input|textarea|select/i.test(e.target?.tagName || "")) return;
+      if (lift || /input|textarea|select/i.test(e.target?.tagName || "")) return;
       if (e.key === "ArrowRight") go(spread + 1);
       if (e.key === "ArrowLeft") go(spread - 1);
     };
@@ -128,10 +130,16 @@ export default function SaleBinder({ slots, showValues, owner = false }) {
   const lastPage = Math.min(pages.length, first + per);
   const pageLabel = per === 2 && lastPage > first + 1 ? `Pages ${first + 1}–${lastPage}` : `Page ${first + 1}`;
 
-  const onPick = (slot) => {
+  // Tapping a card pulls it out of its sleeve to look at it up close (components/LiftedCard.js) and highlights it in
+  // the table. Side-loading pages open toward the spine, so it slides out that way.
+  const [lift, setLift] = useState(null);
+  const onPick = (slot, pocket, side) => {
     setPicked(slot.key);
     setScope("spread");
-    setTimeout(() => document.getElementById(`sale-row-${slot.rows[0].id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 30);
+    if (lift || flip) return;
+    const el = pocket?.querySelector(".bb-fit > *");
+    if (!el) return;
+    setLift({ slot, el, dir: twoUp && side === "left" ? 1 : -1 });
   };
   const pickedIds = new Set((slots.find((sl) => sl.key === picked)?.rows || []).map((r) => r.id));
 
@@ -155,9 +163,9 @@ export default function SaleBinder({ slots, showValues, owner = false }) {
       <div className="bb-stage">
         <button type="button" className="bb-arrow prev" aria-label="Previous pages" disabled={spread === 0} onClick={() => go(spread - 1)}>‹</button>
         <div className={`bb-book ${twoUp ? "two" : "one"}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} aria-label={`${pageLabel} of ${pages.length}`}>
-          <Page slots={left} side="left" onPick={onPick} picked={picked} />
+          <Page slots={left} side="left" onPick={onPick} picked={picked} out={lift?.slot.key} />
           {twoUp && <span className="bb-spine" aria-hidden="true" />}
-          {twoUp && <Page slots={right} side="right" onPick={onPick} picked={picked} />}
+          {twoUp && <Page slots={right} side="right" onPick={onPick} picked={picked} out={lift?.slot.key} />}
           {leaf && (
             <div className={`bb-leaf ${leaf.cls}`} style={{ animationDuration: `${FLIP_MS}ms` }} aria-hidden="true">
               <div className="bb-leaf-face front"><Page slots={leaf.front} side={leaf.frontSide} /></div>
@@ -168,6 +176,7 @@ export default function SaleBinder({ slots, showValues, owner = false }) {
         <button type="button" className="bb-arrow next" aria-label="Next pages" disabled={spread >= spreads - 1} onClick={() => go(spread + 1)}>›</button>
       </div>
 
+      {lift && <LiftedCard key={lift.slot.key} lift={lift} showValues={showValues} onClose={() => setLift(null)} />}
       <div className="bb-nav">
         <span>{pageLabel} of {pages.length}</span>
         <form className="bb-jump" onSubmit={(e) => { e.preventDefault(); const n = Math.round(Number(jump)); if (n >= 1) go(Math.floor((Math.min(n, pages.length) - 1) / per)); }}>
